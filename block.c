@@ -1,7 +1,7 @@
 #include "block.h"
 #include <GL/gl.h>
 
-Block block_create(int x, int y, int z, float size, const float colorRed, const float colorGreen, const float colorBlue) {
+Block block_create(int x, int y, int z, float size, float colorRed,  float colorGreen, float colorBlue) {
   Block b = {x, y, z, size, colorRed, colorGreen, colorBlue};
   return b;
 }
@@ -10,7 +10,6 @@ void block_drew(const Block* block) {
   if (!block) return;
 
   float h = block->size * 0.5f;
-
   glPushMatrix();
   glTranslatef((float)block->x, (float)block->y, (float)block->z);
 

@@ -2,11 +2,15 @@
 #include <SDL2/SDL_opengl.h>
 #include <GL/glu.h>
 #include <stdbool.h>
+#include <stdlib.h>
+#include <time.h>
 #include <math.h>
 #include "block.h"
+#include "chank.h"
+#include "world.h"
 
-#define SCREEN_W 800
-#define SCREEN_H 600
+#define SCREEN_W 1600
+#define SCREEN_H 1200
 #define DEG2RAD 0.01745329251994329577f
 
 typedef struct {
@@ -16,11 +20,13 @@ typedef struct {
 } Camera;
 
 static void camera_apply(const Camera *cam) {
+    glLoadIdentity();
+
     glRotatef(-cam->pitch, 1.0f, 0.0f, 0.0f);
     glRotatef(-cam->yaw,   0.0f, 1.0f, 0.0f);
+
     glTranslatef(-cam->x, -cam->y, -cam->z);
 }
-
 
 static void draw_center_crosshair(float size_ndc, float r, float g, float b, float line_width) {
     GLboolean depth_was_enabled = glIsEnabled(GL_DEPTH_TEST);
@@ -64,43 +70,75 @@ static void draw_center_crosshair(float size_ndc, float r, float g, float b, flo
 
 static void camera_update(Camera *cam, float dt) {
     const Uint8 *keys = SDL_GetKeyboardState(NULL);
-    float speed = 6.0f * dt;
 
-    float yaw_rad = cam->yaw * DEG2RAD;
-    float fwd_x = sinf(yaw_rad);
-    float fwd_z = -cosf(yaw_rad);
-    float right_x = cosf(yaw_rad);
-    float right_z = sinf(yaw_rad);
+    const float speed = 8.0f;
 
+    float yaw = cam->yaw * DEG2RAD;
+
+    // Camera direction
+    float forward_x = -sinf(yaw);
+    float forward_z = -cosf(yaw);
+
+    float right_x = cosf(yaw);
+    float right_z = -sinf(yaw);
+
+    float move_x = 0.0f;
+    float move_z = 0.0f;
+    float move_y = 0.0f;
+
+    // Forward / backward
     if (keys[SDL_SCANCODE_W]) {
-        cam->x += fwd_x * speed;
-        cam->z += fwd_z * speed;
+        move_x += forward_x;
+        move_z += forward_z;
     }
+
     if (keys[SDL_SCANCODE_S]) {
-        cam->x -= fwd_x * speed;
-        cam->z -= fwd_z * speed;
+        move_x -= forward_x;
+        move_z -= forward_z;
     }
+
+    // Left / right
     if (keys[SDL_SCANCODE_D]) {
-        cam->x += right_x * speed;
-        cam->z += right_z * speed;
+        move_x += right_x;
+        move_z += right_z;
     }
+
     if (keys[SDL_SCANCODE_A]) {
-        cam->x -= right_x * speed;
-        cam->z -= right_z * speed;
+        move_x -= right_x;
+        move_z -= right_z;
     }
+
+    // Vertical movement
     if (keys[SDL_SCANCODE_SPACE]) {
-        cam->y += speed;
+        move_y += 1.0f;
     }
+
     if (keys[SDL_SCANCODE_LSHIFT]) {
-        cam->y -= speed;
+        move_y -= 1.0f;
     }
+
+    // Normalize horizontal movement
+    float length = sqrtf(move_x * move_x + move_z * move_z);
+
+    if (length > 0.0f) {
+        move_x /= length;
+        move_z /= length;
+    }
+
+    // Apply movement
+    float velocity = speed * dt;
+
+    cam->x += move_x * velocity;
+    cam->y += move_y * velocity;
+    cam->z += move_z * velocity;
 }
 
 int main(void) {
+    srand((unsigned int)time(NULL));
     SDL_Init(SDL_INIT_VIDEO);
 
     SDL_Window *win = SDL_CreateWindow(
-        "3D Camera + Blocks",
+        "3D Camera + Chanks",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         SCREEN_W, SCREEN_H,
         SDL_WINDOW_OPENGL
@@ -114,24 +152,32 @@ int main(void) {
 
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    gluPerspective(60.0, (double)SCREEN_W / (double)SCREEN_H, 0.1, 100.0);
+    gluPerspective(60.0, (double)SCREEN_W / (double)SCREEN_H, 0.1, 200.0);
     glMatrixMode(GL_MODELVIEW);
 
-    // כמה בלוקים במרחב כדי שתרגיש תנועה ועומק בזמן הליכה עם המצלמה
-    Block blocks[] = {
-        block_create(0, 0, -5, 1.0f, 0.90f, 0.25f, 0.25f),
-        block_create(2, 0, -5, 1.0f, 0.25f, 0.85f, 0.35f),
-        block_create(-2, 0, -5, 1.0f, 0.25f, 0.50f, 0.95f),
-        block_create(0, 1, -7, 1.0f, 0.95f, 0.85f, 0.20f)
-    };
-    int num_blocks = sizeof(blocks) / sizeof(blocks[0]);
+
+    World world = world_create();
+
+    // רשת של 3x3 צ'אנקים צמודים (כפולות של CHANK_SIZE)
+    for (int cx = -10; cx <= 10; cx++) {
+        for (int cz = -10; cz <= 10; cz++) {
+            Chank ch = chank_gen(
+                &world.chunks,
+                cx * CHANK_SIZE,
+                0,
+                cz * CHANK_SIZE
+            );
+            world_add_chunk(&world, ch);
+        }
+    }
+
 
     Camera cam = {
         .x = 0.0f,
-        .y = 1.0f,
+        .y = 3.0f,
         .z = 2.0f,
         .yaw = 0.0f,
-        .pitch = 0.0f
+        .pitch = -15.0f
     };
 
     bool running = true;
@@ -161,12 +207,16 @@ int main(void) {
                 }
             }
             if (event.type == SDL_MOUSEMOTION && mouse_captured) {
-                float sensitivity = 0.15f;
-                cam.yaw   -= (float)event.motion.xrel * sensitivity;
-                cam.pitch -= (float)event.motion.yrel * sensitivity;
+                const float sensitivity = 0.15f;
 
-                if (cam.pitch > 89.0f)  cam.pitch = 89.0f;
-                if (cam.pitch < -89.0f) cam.pitch = -89.0f;
+                cam.yaw -= event.motion.xrel * sensitivity;
+                cam.pitch -= event.motion.yrel * sensitivity;
+
+                if (cam.pitch > 89.0f)
+                    cam.pitch = 89.0f;
+
+                if (cam.pitch < -89.0f)
+                    cam.pitch = -89.0f;
             }
         }
 
@@ -178,18 +228,17 @@ int main(void) {
         glMatrixMode(GL_MODELVIEW);
         glLoadIdentity();
 
-        // קודם מעדכנים את המצלמה, ורק אז מציירים את הבלוקים
+        // קודם מפעילים את המצלמה, ורק אז מציירים את העולם
         camera_apply(&cam);
+        world_draw(&world);
 
-        for (int i = 0; i < num_blocks; i++) {
-            block_drew(&blocks[i]);
-        }
-
+        // ציור X במרכז המסך מעל הכל
         draw_center_crosshair(0.03f, 1.0f, 1.0f, 1.0f, 2.0f);
 
         SDL_GL_SwapWindow(win);
     }
 
+    world_free(&world);
     SDL_GL_DeleteContext(gl_ctx);
     SDL_DestroyWindow(win);
     SDL_Quit();

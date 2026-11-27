@@ -6,9 +6,9 @@ typedef struct{
   int y;
   int z;
   float size;
-  const float colorRed;
-  const float colorGreen;
-  const float colorBlue;
+  float colorRed;
+  float colorGreen;
+  float colorBlue;
 } Block;
 
 Block block_create(int x, int y, int z,float size, const float colorRed, const float colorGreen, const float colorBlue);
