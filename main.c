@@ -72,7 +72,7 @@ static void draw_center_crosshair(float size_ndc, float r, float g, float b, flo
 static void camera_update(Camera *cam, float dt) {
     const Uint8 *keys = SDL_GetKeyboardState(NULL);
 
-    const float speed = 8.0f;
+    const float speed = 16.0f;
 
     float yaw = cam->yaw * DEG2RAD;
 
@@ -158,6 +158,17 @@ int main(void) {
 
 
     World world = world_create();
+
+    Camera cam = {
+        .x = 4.0f,
+        .y = 10.0f,
+        .z = 12.0f,
+        .yaw = 0.0f,
+        .pitch = -25.0f
+    };
+
+    const int chunk_radius = 10; // 5x5 צ'אנקים סביב המצלמה
+    world_update_chunks(&world, cam.x, cam.z, chunk_radius);
     srand((unsigned int)time(NULL));
     const int speed = rand();
     const int scale = 12;
@@ -179,14 +190,6 @@ int main(void) {
         }
     }
 
-
-    Camera cam = {
-        .x = 0.0f,
-        .y = 3.0f,
-        .z = 2.0f,
-        .yaw = 0.0f,
-        .pitch = -15.0f
-    };
 
     bool running = true;
     bool mouse_captured = true;
@@ -229,6 +232,7 @@ int main(void) {
         }
 
         camera_update(&cam, dt);
+        world_update_chunks(&world, cam.x, cam.z, chunk_radius);
 
         glClearColor(0.08f, 0.09f, 0.13f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
