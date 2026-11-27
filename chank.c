@@ -35,12 +35,9 @@ static float value_noise_2d(float x, float y, int seed) {
     return lerp(ix0, ix1, sy);
 }
 
-Chank chank_gen(List *world, int startX, int startY, int startZ) {
+Chank chank_gen(List *world, int startX, int startY, int startZ, const int seed, const int scale, const float amplitude) {
     (void)world;
 
-    const int seed = 42;
-    const float scale = 12.0f;
-    const float amplitude = 8.0f;
     const float block_size = 1.0f;
 
     Chank c = {

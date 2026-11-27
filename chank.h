@@ -13,6 +13,6 @@ typedef struct {
     Block blocks[CHANK_SIZE][CHANK_SIZE];
 } Chank;
 
-Chank chank_gen(List *world, int startX, int startY, int startZ);
+Chank chank_gen(List *world, int startX, int startY, int startZ, const int seed, const int scale, const float amplitude);
 
 #endif

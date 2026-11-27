@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include <math.h>
+#include <stdlib.h>
 #include "block.h"
 #include "chank.h"
 #include "world.h"
@@ -157,6 +158,10 @@ int main(void) {
 
 
     World world = world_create();
+    srand((unsigned int)time(NULL));
+    const int speed = rand();
+    const int scale = 12;
+    const float amplitude = 10.0f;
 
     // רשת של 3x3 צ'אנקים צמודים (כפולות של CHANK_SIZE)
     for (int cx = -10; cx <= 10; cx++) {
@@ -165,7 +170,10 @@ int main(void) {
                 &world.chunks,
                 cx * CHANK_SIZE,
                 0,
-                cz * CHANK_SIZE
+                cz * CHANK_SIZE,
+                speed,
+                scale,
+                amplitude
             );
             world_add_chunk(&world, ch);
         }
