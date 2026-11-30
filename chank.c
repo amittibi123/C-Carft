@@ -63,8 +63,9 @@ Chank chank_gen(List *world, int startX, int startY, int startZ, const int seed,
             float r = 0.15f + 0.35f * noise;
             float g = 0.35f + 0.55f * noise;
             float b = 0.20f + 0.25f * (1.0f - noise);
-
-            c.blocks[x][z] = block_create(wx, wy, wz, block_size, r, g, b);
+            for (int y = 0; y <= wy; y++){
+                c.blocks[x][z][y] = block_create(wx, y, wz, block_size, r, g, b);
+            }
         }
     }
 

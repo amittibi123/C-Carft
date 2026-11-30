@@ -1,181 +1,760 @@
 #include "world.h"
+
 #include <math.h>
-#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <pthread.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 
 #define CHUNK_CACHE_DIR "chunks_bin"
 
+/* -------------------- Disk Format -------------------- */
+
 typedef struct {
     int startX;
     int startY;
     int startZ;
-    Block blocks[CHANK_SIZE][CHANK_SIZE];
+
+    Block blocks[CHANK_SIZE][CHANK_SIZE][CHANK_HIGHT];
+
 } ChunkDiskData;
 
-static int floor_div_chunk(float pos) {
+
+/* -------------------- Storage State -------------------- */
+
+struct StorageState {
+    pthread_t thread;
+
+    pthread_mutex_t mutex;
+    pthread_cond_t condition;
+
+    World *world;
+
+    bool stop;
+    bool pending;
+    bool busy;
+
+    bool has_request;
+
+    float cam_x;
+    float cam_z;
+
+    int render_radius;
+
+    int last_chunk_x;
+    int last_chunk_z;
+    int last_radius;
+
+    int seed;
+    int scale;
+    float amplitude;
+};
+
+
+/* -------------------- Utilities -------------------- */
+
+static int floor_div_chunk(float pos)
+{
     return (int)floorf(pos / (float)CHANK_SIZE);
 }
 
-static void ensure_cache_dir(void) {
+
+static void ensure_cache_dir(void)
+{
     struct stat st = {0};
+
     if (stat(CHUNK_CACHE_DIR, &st) == -1) {
         mkdir(CHUNK_CACHE_DIR, 0755);
     }
 }
 
-static void chunk_bin_path(char *buf, size_t size, int startX, int startY, int startZ) {
-    snprintf(buf, size, "%s/chunk_%d_%d_%d.bin", CHUNK_CACHE_DIR, startX, startY, startZ);
+
+static void chunk_bin_path(
+    char *buf,
+    size_t size,
+    int startX,
+    int startY,
+    int startZ
+) {
+    snprintf(
+        buf,
+        size,
+        "%s/chunk_%d_%d_%d.bin",
+        CHUNK_CACHE_DIR,
+        startX,
+        startY,
+        startZ
+    );
 }
 
-static bool chunk_save_bin(const Chank *c) {
-    if (!c) return false;
+
+/* -------------------- Save Chunk -------------------- */
+
+static bool chunk_save_bin(const Chank *chunk)
+{
+    if (!chunk)
+        return false;
+
     ensure_cache_dir();
 
     char path[256];
-    chunk_bin_path(path, sizeof(path), c->startX, c->startY, c->startZ);
+
+    chunk_bin_path(
+        path,
+        sizeof(path),
+        chunk->startX,
+        chunk->startY,
+        chunk->startZ
+    );
 
     FILE *f = fopen(path, "wb");
-    if (!f) return false;
+
+    if (!f)
+        return false;
 
     ChunkDiskData data;
-    data.startX = c->startX;
-    data.startY = c->startY;
-    data.startZ = c->startZ;
-    for (int x = 0; x < CHANK_SIZE; x++) {
-        for (int z = 0; z < CHANK_SIZE; z++) {
-            data.blocks[x][z] = c->blocks[x][z];
-        }
-    }
 
-    size_t written = fwrite(&data, sizeof(ChunkDiskData), 1, f);
+    data.startX = chunk->startX;
+    data.startY = chunk->startY;
+    data.startZ = chunk->startZ;
+
+    memcpy(
+        data.blocks,
+        chunk->blocks,
+        sizeof(data.blocks)
+    );
+
+    size_t written = fwrite(
+        &data,
+        sizeof(data),
+        1,
+        f
+    );
+
     fclose(f);
+
     return written == 1;
 }
 
-static bool chunk_load_bin(Chank *out_chunk, int startX, int startY, int startZ) {
-    if (!out_chunk) return false;
+
+/* -------------------- Load Chunk -------------------- */
+
+static bool chunk_load_bin(
+    Chank *out_chunk,
+    int startX,
+    int startY,
+    int startZ
+) {
+    if (!out_chunk)
+        return false;
 
     char path[256];
-    chunk_bin_path(path, sizeof(path), startX, startY, startZ);
+
+    chunk_bin_path(
+        path,
+        sizeof(path),
+        startX,
+        startY,
+        startZ
+    );
 
     FILE *f = fopen(path, "rb");
-    if (!f) return false;
+
+    if (!f)
+        return false;
 
     ChunkDiskData data;
-    size_t read_ok = fread(&data, sizeof(ChunkDiskData), 1, f);
+
+    size_t read_ok = fread(
+        &data,
+        sizeof(data),
+        1,
+        f
+    );
+
     fclose(f);
 
-    if (read_ok != 1) return false;
+    if (read_ok != 1)
+        return false;
 
-    *out_chunk = chank_gen(NULL, startX, startY, startZ, 42, 12, 8.0f);
     out_chunk->startX = data.startX;
     out_chunk->startY = data.startY;
     out_chunk->startZ = data.startZ;
-    for (int x = 0; x < CHANK_SIZE; x++) {
-        for (int z = 0; z < CHANK_SIZE; z++) {
-            out_chunk->blocks[x][z] = data.blocks[x][z];
-        }
-    }
+
+    memcpy(
+        out_chunk->blocks,
+        data.blocks,
+        sizeof(data.blocks)
+    );
+
     return true;
 }
 
-World world_create(void) {
-    World world;
+
+/* -------------------- World -------------------- */
+
+World world_create(void)
+{
+    World world = {0};
+
     world.chunks = list_create(sizeof(Chank));
+
     ensure_cache_dir();
+
     return world;
 }
 
-void world_add_chunk(World *world, Chank chunk) {
-    if (!world) return;
+
+void world_add_chunk(World *world, Chank chunk)
+{
+    if (!world)
+        return;
+
     list_add(&world->chunks, &chunk);
 }
 
-bool world_has_chunk_at(const World *world, int startX, int startY, int startZ) {
-    if (!world) return false;
+
+bool world_has_chunk_at(
+    const World *world,
+    int startX,
+    int startY,
+    int startZ
+) {
+    if (!world)
+        return false;
+
+    bool found = false;
+
+    list_read_lock(&world->chunks);
 
     for (size_t i = 0; i < world->chunks.count; i++) {
-        const Chank *c = (const Chank *)list_get(&world->chunks, i);
-        if (c && c->startX == startX && c->startY == startY && c->startZ == startZ) {
-            return true;
+
+        const Chank *chunk =
+            list_get_locked(&world->chunks, i);
+
+        if (!chunk)
+            continue;
+
+        if (
+            chunk->startX == startX &&
+            chunk->startY == startY &&
+            chunk->startZ == startZ
+        ) {
+            found = true;
+            break;
         }
     }
-    return false;
+
+    list_read_unlock(&world->chunks);
+
+    return found;
 }
 
-void world_update_chunks(World *world, float cam_x, float cam_z, int render_radius) {
-    if (!world || render_radius < 0) return;
 
-    int cam_cx = floor_div_chunk(cam_x);
-    int cam_cz = floor_div_chunk(cam_z);
-    // צ'אנקים שרחוקים יותר מ-render_radius + 1 יוצאים מה-RAM ונשמרים ל-.bin
-    int keep_in_ram_radius = render_radius + 1;
+/* -------------------- Remove Distant Chunks -------------------- */
 
+static void storage_remove_distant_chunks(
+    World *world,
+    int cam_cx,
+    int cam_cz,
+    int keep_radius
+) {
     size_t i = 0;
-    while (i < world->chunks.count) {
-        const Chank *c = (const Chank *)list_get(&world->chunks, i);
-        if (!c) {
+
+    while (1) {
+
+        Chank *snapshot = NULL;
+
+        int startX;
+        int startY;
+        int startZ;
+
+        bool distant = false;
+
+        list_read_lock(&world->chunks);
+
+        if (i >= world->chunks.count) {
+            list_read_unlock(&world->chunks);
+            break;
+        }
+
+        const Chank *chunk =
+            list_get_locked(&world->chunks, i);
+
+        if (!chunk) {
+            list_read_unlock(&world->chunks);
             i++;
             continue;
         }
 
-        int cx = floor_div_chunk((float)c->startX);
-        int cz = floor_div_chunk((float)c->startZ);
+        startX = chunk->startX;
+        startY = chunk->startY;
+        startZ = chunk->startZ;
+
+        int cx = floor_div_chunk((float)startX);
+        int cz = floor_div_chunk((float)startZ);
+
         int dx = abs(cx - cam_cx);
         int dz = abs(cz - cam_cz);
 
-        if (dx > keep_in_ram_radius || dz > keep_in_ram_radius) {
-            chunk_save_bin(c);
-            list_remove(&world->chunks, i);
-        } else {
-            i++;
+        distant = dx > keep_radius || dz > keep_radius;
+
+        if (distant) {
+            snapshot = malloc(sizeof(Chank));
+
+            if (snapshot) {
+                memcpy(snapshot, chunk, sizeof(Chank));
+            }
         }
+
+        list_read_unlock(&world->chunks);
+
+        if (!distant || !snapshot) {
+            free(snapshot);
+            i++;
+            continue;
+        }
+
+        /*
+         * Disk I/O happens WITHOUT holding the list lock.
+         * The renderer can continue reading the list.
+         */
+
+        bool saved = chunk_save_bin(snapshot);
+
+        free(snapshot);
+
+        if (!saved) {
+            i++;
+            continue;
+        }
+
+        /*
+         * Now remove the chunk from the shared list.
+         */
+
+        bool removed = false;
+
+        list_write_lock(&world->chunks);
+
+        for (size_t j = 0; j < world->chunks.count; j++) {
+
+            const Chank *current =
+                list_get_locked(&world->chunks, j);
+
+            if (!current)
+                continue;
+
+            if (
+                current->startX == startX &&
+                current->startY == startY &&
+                current->startZ == startZ
+            ) {
+                removed = list_remove_locked(
+                    &world->chunks,
+                    j
+                );
+
+                break;
+            }
+        }
+
+        list_write_unlock(&world->chunks);
+
+        if (!removed)
+            i++;
     }
+}
+
+
+/* -------------------- Update Chunks -------------------- */
+
+static void storage_update_chunks(
+    World *world,
+    float cam_x,
+    float cam_z,
+    int render_radius,
+    int seed,
+    int scale,
+    float amplitude
+) {
+    if (!world || render_radius < 0)
+        return;
+
+    int cam_cx = floor_div_chunk(cam_x);
+    int cam_cz = floor_div_chunk(cam_z);
+
+    int keep_radius = render_radius + 1;
+
+    /*
+     * First, remove distant chunks.
+     */
+
+    storage_remove_distant_chunks(
+        world,
+        cam_cx,
+        cam_cz,
+        keep_radius
+    );
+
+    /*
+     * Then, load or generate missing chunks.
+     */
 
     for (int dz = -render_radius; dz <= render_radius; dz++) {
+
         for (int dx = -render_radius; dx <= render_radius; dx++) {
+
             int startX = (cam_cx + dx) * CHANK_SIZE;
             int startY = 0;
             int startZ = (cam_cz + dz) * CHANK_SIZE;
 
-            if (!world_has_chunk_at(world, startX, startY, startZ)) {
-                Chank ch;
-                if (!chunk_load_bin(&ch, startX, startY, startZ)) {
-                    ch = chank_gen(&world->chunks, startX, startY, startZ, 42, 12, 8.0f);
-                }
-                world_add_chunk(world, ch);
+            if (world_has_chunk_at(
+                world,
+                startX,
+                startY,
+                startZ
+            )) {
+                continue;
             }
+
+            Chank chunk;
+
+            /*
+             * Try loading from disk first.
+             */
+
+            if (!chunk_load_bin(
+                &chunk,
+                startX,
+                startY,
+                startZ
+            )) {
+
+                /*
+                 * Generate only if no saved chunk exists.
+                 */
+
+                chunk = chank_gen(
+                    NULL,
+                    startX,
+                    startY,
+                    startZ,
+                    seed,
+                    scale,
+                    amplitude
+                );
+            }
+
+            /*
+             * list_add handles the write lock.
+             */
+
+            world_add_chunk(world, chunk);
         }
     }
 }
 
-void world_draw(const World *world) {
-    if (!world) return;
+
+/* -------------------- Storage Thread -------------------- */
+
+static void *storage_thread(void *arg)
+{
+    StorageState *state = arg;
+
+    while (1) {
+
+        pthread_mutex_lock(&state->mutex);
+
+        /*
+         * Sleep until work is requested.
+         */
+
+        while (!state->stop && !state->pending) {
+            pthread_cond_wait(
+                &state->condition,
+                &state->mutex
+            );
+        }
+
+        if (state->stop) {
+            pthread_mutex_unlock(&state->mutex);
+            break;
+        }
+
+        /*
+         * Copy the request.
+         */
+
+        float cam_x = state->cam_x;
+        float cam_z = state->cam_z;
+
+        int radius = state->render_radius;
+
+        state->pending = false;
+        state->busy = true;
+
+        pthread_mutex_unlock(&state->mutex);
+
+        /*
+         * Do all expensive work outside the mutex
+         * and outside the list lock.
+         */
+
+        storage_update_chunks(
+            state->world,
+            cam_x,
+            cam_z,
+            radius,
+            state->seed,
+            state->scale,
+            state->amplitude
+        );
+
+        pthread_mutex_lock(&state->mutex);
+
+        state->busy = false;
+
+        pthread_cond_broadcast(&state->condition);
+
+        pthread_mutex_unlock(&state->mutex);
+    }
+
+    return NULL;
+}
+
+
+/* -------------------- Start Storage -------------------- */
+
+bool world_storage_start(
+    World *world,
+    int seed,
+    int scale,
+    float amplitude
+) {
+    if (!world || !world->chunks.lock || !world->chunks.data)
+        return false;
+
+    StorageState *state = calloc(1, sizeof(StorageState));
+
+    if (!state)
+        return false;
+
+    state->world = world;
+
+    state->seed = seed;
+    state->scale = scale;
+    state->amplitude = amplitude;
+
+    if (pthread_mutex_init(&state->mutex, NULL) != 0) {
+        free(state);
+        return false;
+    }
+
+    if (pthread_cond_init(&state->condition, NULL) != 0) {
+        pthread_mutex_destroy(&state->mutex);
+        free(state);
+        return false;
+    }
+
+    world->storage = state;
+
+    if (pthread_create(
+        &state->thread,
+        NULL,
+        storage_thread,
+        state
+    ) != 0) {
+
+        world->storage = NULL;
+
+        pthread_cond_destroy(&state->condition);
+        pthread_mutex_destroy(&state->mutex);
+
+        free(state);
+
+        return false;
+    }
+
+    return true;
+}
+
+
+/* -------------------- Request Update -------------------- */
+
+void world_storage_request_update(
+    World *world,
+    float cam_x,
+    float cam_z,
+    int render_radius
+) {
+    if (!world || !world->storage || render_radius < 0)
+        return;
+
+    StorageState *state = world->storage;
+
+    int cx = floor_div_chunk(cam_x);
+    int cz = floor_div_chunk(cam_z);
+
+    pthread_mutex_lock(&state->mutex);
+
+    /*
+     * No need to request another update if the camera
+     * is still inside the same chunk.
+     */
+
+    if (
+        state->has_request &&
+        state->last_chunk_x == cx &&
+        state->last_chunk_z == cz &&
+        state->last_radius == render_radius
+    ) {
+        pthread_mutex_unlock(&state->mutex);
+        return;
+    }
+
+    state->cam_x = cam_x;
+    state->cam_z = cam_z;
+    state->render_radius = render_radius;
+
+    state->last_chunk_x = cx;
+    state->last_chunk_z = cz;
+    state->last_radius = render_radius;
+
+    state->has_request = true;
+    state->pending = true;
+
+    pthread_cond_signal(&state->condition);
+
+    pthread_mutex_unlock(&state->mutex);
+}
+
+
+/* -------------------- Wait Until Idle -------------------- */
+
+void world_storage_wait(World *world)
+{
+    if (!world || !world->storage)
+        return;
+
+    StorageState *state = world->storage;
+
+    pthread_mutex_lock(&state->mutex);
+
+    while (state->pending || state->busy) {
+        pthread_cond_wait(
+            &state->condition,
+            &state->mutex
+        );
+    }
+
+    pthread_mutex_unlock(&state->mutex);
+}
+
+
+/* -------------------- Rendering -------------------- */
+
+void world_draw(const World *world)
+{
+    if (!world)
+        return;
 
     block_reset_drawn_faces();
 
+    list_read_lock(&world->chunks);
+
     for (size_t i = 0; i < world->chunks.count; i++) {
-        const Chank *c = (const Chank *)list_get(&world->chunks, i);
-        if (!c) continue;
+        const Chank *chunk = list_get_locked(&world->chunks, i);
+
+        if (!chunk)
+            continue;
 
         for (int x = 0; x < CHANK_SIZE; x++) {
             for (int z = 0; z < CHANK_SIZE; z++) {
-                block_drew(c->blocks, x, z);
+                for (int y = 0; y < CHANK_HIGHT; y++) {
+                    block_drew(world, chunk->blocks, x, y, z);
+                }
             }
         }
     }
+
+    list_read_unlock(&world->chunks);
+}
+bool world_has_block_at_locked(const World *world, int x, int y, int z)
+{
+    for (size_t i = 0; i < world->chunks.count; i++) {
+        const Chank *chunk = list_get_locked(&world->chunks, i);
+
+        if (!chunk)
+            continue;
+
+        int localX = x - chunk->startX;
+        int localY = y - chunk->startY;
+        int localZ = z - chunk->startZ;
+
+        if (localX < 0 || localX >= CHANK_SIZE ||
+            localZ < 0 || localZ >= CHANK_SIZE ||
+            localY < 0 || localY >= CHANK_HIGHT)
+            continue;
+
+        return chunk->blocks[localX][localZ][localY].size > 0.0f;
+    }
+
+    return false;
 }
 
-void world_free(World *world) {
-    if (!world) return;
+/* -------------------- Stop & Free -------------------- */
+
+void world_free(World *world)
+{
+    if (!world)
+        return;
+
+    /*
+     * Stop the storage thread first.
+     */
+
+    if (world->storage) {
+
+        StorageState *state = world->storage;
+
+        pthread_mutex_lock(&state->mutex);
+
+        state->stop = true;
+
+        pthread_cond_broadcast(&state->condition);
+
+        pthread_mutex_unlock(&state->mutex);
+
+        pthread_join(state->thread, NULL);
+
+        pthread_cond_destroy(&state->condition);
+        pthread_mutex_destroy(&state->mutex);
+
+        free(state);
+
+        world->storage = NULL;
+    }
+
+    /*
+     * Save remaining chunks during shutdown.
+     */
+
+    list_read_lock(&world->chunks);
+
     for (size_t i = 0; i < world->chunks.count; i++) {
-        const Chank *c = (const Chank *)list_get(&world->chunks, i);
-        if (c) {
-            chunk_save_bin(c);
+
+        const Chank *chunk =
+            list_get_locked(&world->chunks, i);
+
+        if (chunk) {
+            chunk_save_bin(chunk);
         }
     }
+
+    list_read_unlock(&world->chunks);
+
     list_free(&world->chunks);
 }
