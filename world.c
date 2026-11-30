@@ -7,7 +7,7 @@
 #include <pthread.h>
 #include <sys/stat.h>
 #include <sys/types.h>
-
+#include "frustum.h"
 #define CHUNK_CACHE_DIR "chunks_bin"
 
 /* -------------------- Disk Format -------------------- */
@@ -661,6 +661,7 @@ void world_draw(const World *world)
     if (!world)
         return;
 
+    Frustum frustum = frustum_from_gl();
     block_reset_drawn_faces();
 
     list_read_lock(&world->chunks);
@@ -674,7 +675,7 @@ void world_draw(const World *world)
         for (int x = 0; x < CHANK_SIZE; x++) {
             for (int z = 0; z < CHANK_SIZE; z++) {
                 for (int y = 0; y < CHANK_HIGHT; y++) {
-                    block_drew(world, chunk->blocks, x, y, z);
+                    block_drew(world, chunk->blocks, x, y, z, &frustum);
                 }
             }
         }
