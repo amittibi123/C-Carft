@@ -11,141 +11,11 @@
 #include "block.h"
 #include "chank.h"
 #include "world.h"
+#include "camera.h"
+#include "player.h"
 
 #define SCREEN_W 1600
 #define SCREEN_H 1200
-
-#define DEG2RAD 0.01745329251994329577f
-
-typedef struct {
-    float x, y, z;
-    float yaw;
-    float pitch;
-} Camera;
-
-
-/* -------------------- Camera -------------------- */
-
-static void camera_apply(const Camera *cam)
-{
-    glLoadIdentity();
-
-    glRotatef(-cam->pitch, 1.0f, 0.0f, 0.0f);
-    glRotatef(-cam->yaw, 0.0f, 1.0f, 0.0f);
-
-    glTranslatef(-cam->x, -cam->y, -cam->z);
-}
-
-
-/* -------------------- Crosshair -------------------- */
-
-static void draw_center_crosshair(
-    float size_ndc,
-    float r,
-    float g,
-    float b,
-    float line_width
-) {
-    GLboolean depth_was_enabled = glIsEnabled(GL_DEPTH_TEST);
-
-    if (depth_was_enabled)
-        glDisable(GL_DEPTH_TEST);
-
-    glMatrixMode(GL_PROJECTION);
-    glPushMatrix();
-    glLoadIdentity();
-
-    glOrtho(-1.0, 1.0, -1.0, 1.0, -1.0, 1.0);
-
-    glMatrixMode(GL_MODELVIEW);
-    glPushMatrix();
-    glLoadIdentity();
-
-    glLineWidth(line_width);
-    glColor3f(r, g, b);
-
-    glBegin(GL_LINES);
-
-        glVertex2f(-size_ndc, size_ndc);
-        glVertex2f(size_ndc, -size_ndc);
-
-        glVertex2f(-size_ndc, -size_ndc);
-        glVertex2f(size_ndc, size_ndc);
-
-    glEnd();
-
-    glPopMatrix();
-
-    glMatrixMode(GL_PROJECTION);
-    glPopMatrix();
-
-    glMatrixMode(GL_MODELVIEW);
-
-    if (depth_was_enabled)
-        glEnable(GL_DEPTH_TEST);
-}
-
-
-/* -------------------- Camera Movement -------------------- */
-
-static void camera_update(Camera *cam, float dt)
-{
-    const Uint8 *keys = SDL_GetKeyboardState(NULL);
-
-    const float speed = 16.0f;
-
-    float yaw = cam->yaw * DEG2RAD;
-
-    float forward_x = -sinf(yaw);
-    float forward_z = -cosf(yaw);
-
-    float right_x = cosf(yaw);
-    float right_z = -sinf(yaw);
-
-    float move_x = 0.0f;
-    float move_z = 0.0f;
-    float move_y = 0.0f;
-
-    if (keys[SDL_SCANCODE_W]) {
-        move_x += forward_x;
-        move_z += forward_z;
-    }
-
-    if (keys[SDL_SCANCODE_S]) {
-        move_x -= forward_x;
-        move_z -= forward_z;
-    }
-
-    if (keys[SDL_SCANCODE_D]) {
-        move_x += right_x;
-        move_z += right_z;
-    }
-
-    if (keys[SDL_SCANCODE_A]) {
-        move_x -= right_x;
-        move_z -= right_z;
-    }
-
-    if (keys[SDL_SCANCODE_SPACE])
-        move_y += 1.0f;
-
-    if (keys[SDL_SCANCODE_LSHIFT])
-        move_y -= 1.0f;
-
-    float length = sqrtf(move_x * move_x + move_z * move_z);
-
-    if (length > 0.0f) {
-        move_x /= length;
-        move_z /= length;
-    }
-
-    float velocity = speed * dt;
-
-    cam->x += move_x * velocity;
-    cam->y += move_y * velocity;
-    cam->z += move_z * velocity;
-}
-
 
 /* -------------------- Main -------------------- */
 
@@ -215,11 +85,18 @@ int main(void)
         .pitch = -25.0f
     };
 
+    Player player = player_create(
+        4.0f,
+        10.0f,
+        12.0f,
+        &cam
+    );
+
     const int chunk_radius = 5;
 
     const int seed = rand();
-    const int scale = 12;
-    const float amplitude = 20.0f;
+    const int scale = 15;
+    const float amplitude = 10.0f;
 
     Uint32 fps_last_time = SDL_GetTicks();
     int fps_frames = 0;
@@ -365,9 +242,12 @@ int main(void)
         glMatrixMode(GL_MODELVIEW);
         glLoadIdentity();
 
+        player_update(&player, &world, dt);
+
         camera_apply(&cam);
 
         world_draw(&world);
+
 
         draw_center_crosshair(
             0.03f,
