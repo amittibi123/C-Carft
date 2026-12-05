@@ -1,44 +1,87 @@
 #include "chank.h"
+
 #include <stdlib.h>
 #include <math.h>
 
-static float hash2D(int x, int y, int seed) {
-    int n = x * 374761393 + y * 668265263 + seed * 1442695041;
+
+/* -------------------- Hash -------------------- */
+
+static float hash2D(int x, int y, int seed)
+{
+    int n = x * 374761393
+          + y * 668265263
+          + seed * 1442695041;
+
     n = (n ^ (n >> 13)) * 1274126177;
-    return (float)((n ^ (n >> 16)) & 0x7fffffff) / (float)0x7fffffff;
+
+    return (float)((n ^ (n >> 16)) & 0x7fffffff)
+        / (float)0x7fffffff;
 }
 
-static float smoothstep(float t) {
+
+/* -------------------- Noise Utilities -------------------- */
+
+static float smoothstep(float t)
+{
     return t * t * (3.0f - 2.0f * t);
 }
 
-static float lerp(float a, float b, float t) {
-    return a + t * (b - a);
+
+static float lerp(float a, float b, float t)
+{
+    return a + (b - a) * t;
 }
 
-static float value_noise_2d(float x, float y, int seed) {
+
+/* -------------------- Value Noise -------------------- */
+
+static float value_noise_2d(
+    float x,
+    float y,
+    int seed
+)
+{
     int x0 = (int)floorf(x);
     int y0 = (int)floorf(y);
+
     int x1 = x0 + 1;
     int y1 = y0 + 1;
+
 
     float sx = smoothstep(x - (float)x0);
     float sy = smoothstep(y - (float)y0);
 
+
     float n00 = hash2D(x0, y0, seed);
     float n10 = hash2D(x1, y0, seed);
+
     float n01 = hash2D(x0, y1, seed);
     float n11 = hash2D(x1, y1, seed);
 
+
     float ix0 = lerp(n00, n10, sx);
     float ix1 = lerp(n01, n11, sx);
+
     return lerp(ix0, ix1, sy);
 }
 
-Chank chank_gen(List *world, int startX, int startY, int startZ, const int seed, const int scale, const float amplitude) {
+
+/* -------------------- Chunk Generation -------------------- */
+
+Chank chank_gen(
+    List *world,
+    int startX,
+    int startY,
+    int startZ,
+    const int seed,
+    const int scale,
+    const float amplitude
+)
+{
     (void)world;
 
     const float block_size = 1.0f;
+
 
     Chank c = {
         .startX = startX,
@@ -46,10 +89,18 @@ Chank chank_gen(List *world, int startX, int startY, int startZ, const int seed,
         .startZ = startZ
     };
 
+
+    /* -------------------- Generate Terrain -------------------- */
+
     for (int x = 0; x < CHANK_SIZE; x++) {
+
         for (int z = 0; z < CHANK_SIZE; z++) {
+
             int wx = startX + x;
             int wz = startZ + z;
+
+
+            /* -------------------- Height -------------------- */
 
             float noise = value_noise_2d(
                 (float)wx / scale,
@@ -57,17 +108,49 @@ Chank chank_gen(List *world, int startX, int startY, int startZ, const int seed,
                 seed
             );
 
-            int wy = startY + (int)roundf(noise * amplitude);
 
-            // גוון צבע לפי גובה (noise בין 0 ל-1) כדי לראות את הטופוגרפיה בבירור
-            float r = 0.15f + 0.35f * noise;
-            float g = 0.35f + 0.55f * noise;
-            float b = 0.20f + 0.25f * (1.0f - noise);
-            for (int y = 0; y <= wy; y++){
-                c.blocks[x][z][y] = block_create(wx, y, wz, block_size, r, g, b);
+            int wy = startY + (int)roundf(
+                noise * amplitude
+            );
+
+
+            int surface_y = wy;
+
+            if (surface_y >= CHANK_HIGHT)
+                surface_y = CHANK_HIGHT - 1;
+
+
+            if (surface_y < 0)
+                continue;
+
+
+            /* -------------------- Generate Blocks -------------------- */
+
+            for (int y = 0; y <= surface_y; y++) {
+
+                BlockType type;
+
+                if (y == surface_y) {
+                    type = BLOCK_GRASS;
+                }
+                else if (y >= surface_y - 3) {
+                    type = BLOCK_DIRT;
+                }
+                else {
+                    type = BLOCK_STONE;
+                }
+
+                c.blocks[x][z][y] = block_create_typed(
+                    wx,
+                    y,
+                    wz,
+                    block_size,
+                    type
+                );
             }
         }
     }
+
 
     return c;
 }

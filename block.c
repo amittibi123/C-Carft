@@ -3,18 +3,35 @@
 #include "world.h"
 
 #include <SDL2/SDL_opengl.h>
+
 #include <stdbool.h>
 #include <stdint.h>
+
+
+/* -------------------- Constants -------------------- */
+
+#define ATLAS_TILE_SIZE 16
+#define ATLAS_TILE_COUNT 4
+
+#define ATLAS_WIDTH (ATLAS_TILE_SIZE * ATLAS_TILE_COUNT)
+
+
+/* -------------------- Statistics -------------------- */
 
 static int drawn_faces_count = 0;
 
 
-/* -------------------- Statistics -------------------- */
+/* -------------------- Batch Rendering State -------------------- */
+
+static bool batch_mode = false;
+static bool batch_drawing = false;
+
 
 void block_reset_drawn_faces(void)
 {
     drawn_faces_count = 0;
 }
+
 
 int block_get_drawn_faces(void)
 {
@@ -35,32 +52,68 @@ Block block_create(
 )
 {
     Block b = {
-        x,
-        y,
-        z,
-        size,
-        colorRed,
-        colorGreen,
-        colorBlue
+        .x = x,
+        .y = y,
+        .z = z,
+
+        .size = size,
+
+        .colorRed = colorRed,
+        .colorGreen = colorGreen,
+        .colorBlue = colorBlue,
+
+        .type = BLOCK_DIRT
     };
 
     return b;
 }
 
 
-/* -------------------- Neighbor Checking -------------------- */
+Block block_create_typed(
+    int x,
+    int y,
+    int z,
+    float size,
+    BlockType type
+)
+{
+    Block b = {
+        .x = x,
+        .y = y,
+        .z = z,
 
-/*
- * Checks whether a neighboring position contains a solid block.
- *
- * Array layout:
- * blocks[x][z][y]
- *
- * The world lookup is used only when the neighbor
- * is outside the current chunk.
- *
- * The caller must hold the world's read lock.
- */
+        .size = size,
+
+        .colorRed = 1.0f,
+        .colorGreen = 1.0f,
+        .colorBlue = 1.0f,
+
+        .type = type
+    };
+
+    return b;
+}
+
+
+/* -------------------- Block Properties -------------------- */
+
+static bool block_is_solid(const Block *block)
+{
+    if (!block)
+        return false;
+
+    if (block->size <= 0.0f)
+        return false;
+
+    return (
+    block->type == BLOCK_DIRT ||
+    block->type == BLOCK_STONE ||
+    block->type == BLOCK_GRASS
+);
+}
+
+
+/* -------------------- Neighbor Checking -------------------- */
 
 static bool is_block_solid(
     const World *world,
@@ -78,10 +131,15 @@ static bool is_block_solid(
         z >= 0 && z < CHANK_SIZE &&
         y >= 0 && y < CHANK_HIGHT
     ) {
-        return blocks[x][z][y].size > 0.0f;
+        return block_is_solid(&blocks[x][z][y]);
     }
 
-    return world_has_block_at_locked(world, wx, wy, wz);
+    return world_has_block_at_locked(
+        world,
+        wx,
+        wy,
+        wz
+    );
 }
 
 
@@ -107,32 +165,28 @@ uint8_t block_get_visible_faces(
         return FACE_NONE;
     }
 
-    const Block b = blocks[x][z][y];
 
-    if (b.size <= 0.0f)
+    const Block *b = &blocks[x][z][y];
+
+    if (!block_is_solid(b))
         return FACE_NONE;
 
-    /*
-     * The block coordinates represent its center.
-     */
 
-    float h = b.size * 0.5f;
+    /* -------------------- Block Boundaries -------------------- */
 
-    float min_x = b.x - h;
-    float max_x = b.x + h;
+    float h = b->size * 0.5f;
 
-    float min_y = b.y - h;
-    float max_y = b.y + h;
+    float min_x = b->x - h;
+    float max_x = b->x + h;
 
-    float min_z = b.z - h;
-    float max_z = b.z + h;
+    float min_y = b->y - h;
+    float max_y = b->y + h;
 
-    /*
-     * 1. Frustum Culling
-     *
-     * If the block is completely outside the camera
-     * frustum, none of its faces can be rendered.
-     */
+    float min_z = b->z - h;
+    float max_z = b->z + h;
+
+
+    /* -------------------- Frustum Culling -------------------- */
 
     if (!frustum_box_visible(
         frustum,
@@ -142,99 +196,245 @@ uint8_t block_get_visible_faces(
         return FACE_NONE;
     }
 
+
     uint8_t faces = FACE_NONE;
 
-    /*
-     * 2. Face Direction
-     *
-     * 3. Neighbor Occlusion
-     */
 
-
-    // +X (Right)
+    /* -------------------- Right (+X) -------------------- */
 
     if (
         frustum->cam_x > max_x &&
         !is_block_solid(
             world, blocks,
             x + 1, y, z,
-            b.x + 1, b.y, b.z
+            b->x + 1, b->y, b->z
         )
     ) {
         faces |= FACE_RIGHT;
     }
 
 
-    // -X (Left)
+    /* -------------------- Left (-X) -------------------- */
 
     if (
         frustum->cam_x < min_x &&
         !is_block_solid(
             world, blocks,
             x - 1, y, z,
-            b.x - 1, b.y, b.z
+            b->x - 1, b->y, b->z
         )
     ) {
         faces |= FACE_LEFT;
     }
 
 
-    // +Y (Top)
+    /* -------------------- Top (+Y) -------------------- */
 
     if (
         frustum->cam_y > max_y &&
         !is_block_solid(
             world, blocks,
             x, y + 1, z,
-            b.x, b.y + 1, b.z
+            b->x, b->y + 1, b->z
         )
     ) {
         faces |= FACE_TOP;
     }
 
 
-    // -Y (Bottom)
+    /* -------------------- Bottom (-Y) -------------------- */
 
     if (
         frustum->cam_y < min_y &&
         !is_block_solid(
             world, blocks,
             x, y - 1, z,
-            b.x, b.y - 1, b.z
+            b->x, b->y - 1, b->z
         )
     ) {
         faces |= FACE_BOTTOM;
     }
 
 
-    // +Z (Front)
+    /* -------------------- Front (+Z) -------------------- */
 
     if (
         frustum->cam_z > max_z &&
         !is_block_solid(
             world, blocks,
             x, y, z + 1,
-            b.x, b.y, b.z + 1
+            b->x, b->y, b->z + 1
         )
     ) {
         faces |= FACE_FRONT;
     }
 
 
-    // -Z (Back)
+    /* -------------------- Back (-Z) -------------------- */
 
     if (
         frustum->cam_z < min_z &&
         !is_block_solid(
             world, blocks,
             x, y, z - 1,
-            b.x, b.y, b.z - 1
+            b->x, b->y, b->z - 1
         )
     ) {
         faces |= FACE_BACK;
     }
 
+
     return faces;
+}
+
+
+/* -------------------- Texture Selection -------------------- */
+
+/*
+ * Atlas layout:
+ *
+ * +-------------+-------------+--------+--------+
+ * | Grass Top   | Grass Side  | Dirt   | Stone  |
+ * +-------------+-------------+--------+--------+
+ *
+ * Tile 0 = Grass Top
+ * Tile 1 = Grass Side
+ * Tile 2 = Dirt
+ * Tile 3 = Stone
+ */
+
+static int block_get_texture_tile(
+    BlockType type,
+    uint8_t face
+)
+{
+    switch (type) {
+
+        /* -------------------- Grass -------------------- */
+
+        case BLOCK_GRASS:
+
+            if (face == FACE_TOP)
+                return 0;
+
+            if (face == FACE_BOTTOM)
+                return 2;
+
+            return 1;
+
+
+        /* -------------------- Dirt -------------------- */
+
+        case BLOCK_DIRT:
+
+            return 2;
+
+
+        /* -------------------- Stone -------------------- */
+
+        case BLOCK_STONE:
+
+            return 3;
+
+
+        /* -------------------- Air -------------------- */
+
+        case BLOCK_AIR:
+        default:
+
+            return -1;
+    }
+}
+
+
+/* -------------------- Drawing Helpers -------------------- */
+
+static void draw_vertex(
+    const Block *block,
+    const float vertex[3]
+)
+{
+    glVertex3f(
+        (float)block->x + vertex[0],
+        (float)block->y + vertex[1],
+        (float)block->z + vertex[2]
+    );
+}
+
+
+/* -------------------- Draw Face -------------------- */
+
+static void draw_face(
+    const Block *block,
+    int tile,
+    const float *v1,
+    const float *v2,
+    const float *v3,
+    const float *v4
+)
+{
+    if (tile < 0 || tile >= ATLAS_TILE_COUNT)
+        return;
+
+
+    /*
+     * Half-pixel padding prevents sampling
+     * pixels from neighboring atlas tiles.
+     */
+
+    float u0 = (
+        tile * ATLAS_TILE_SIZE + 0.5f
+    ) / ATLAS_WIDTH;
+
+    float u1 = (
+        (tile + 1) * ATLAS_TILE_SIZE - 0.5f
+    ) / ATLAS_WIDTH;
+
+
+    float v0 = 0.5f / ATLAS_TILE_SIZE;
+
+    float v1_uv = (
+        ATLAS_TILE_SIZE - 0.5f
+    ) / ATLAS_TILE_SIZE;
+
+
+    glTexCoord2f(u0, v0);
+    draw_vertex(block, v1);
+
+    glTexCoord2f(u1, v0);
+    draw_vertex(block, v2);
+
+    glTexCoord2f(u1, v1_uv);
+    draw_vertex(block, v3);
+
+    glTexCoord2f(u0, v1_uv);
+    draw_vertex(block, v4);
+}
+
+
+/* -------------------- Batch Rendering -------------------- */
+
+void block_draw_begin(void)
+{
+    batch_mode = true;
+    batch_drawing = false;
+
+    glColor3f(
+        1.0f,
+        1.0f,
+        1.0f
+    );
+}
+
+
+void block_draw_end(void)
+{
+    if (batch_drawing) {
+        glEnd();
+    }
+
+    batch_drawing = false;
+    batch_mode = false;
 }
 
 
@@ -252,14 +452,22 @@ void block_drew(
     if (!world || !blocks || !frustum)
         return;
 
-    const Block block = blocks[x][z][y];
+    if (
+        x < 0 || x >= CHANK_SIZE ||
+        z < 0 || z >= CHANK_SIZE ||
+        y < 0 || y >= CHANK_HIGHT
+    ) {
+        return;
+    }
 
-    if (block.size <= 0.0f)
+
+    const Block *b = &blocks[x][z][y];
+
+    if (!block_is_solid(b))
         return;
 
-    /*
-     * Calculate visible faces.
-     */
+
+    /* -------------------- Visible Faces -------------------- */
 
     uint8_t faces = block_get_visible_faces(
         world,
@@ -271,11 +479,10 @@ void block_drew(
     if (faces == FACE_NONE)
         return;
 
-    float h = block.size * 0.5f;
 
-    /*
-     * Cube vertices.
-     */
+    /* -------------------- Cube Vertices -------------------- */
+
+    float h = b->size * 0.5f;
 
     float v_ppp[3] = { h,  h,  h};
     float v_ppm[3] = { h,  h, -h};
@@ -289,106 +496,124 @@ void block_drew(
     float v_mmp[3] = {-h, -h,  h};
     float v_mmm[3] = {-h, -h, -h};
 
-    glPushMatrix();
 
-    glTranslatef(
-        (float)block.x,
-        (float)block.y,
-        (float)block.z
-    );
+    /* -------------------- Start Batch -------------------- */
 
-    glColor3f(
-        block.colorRed,
-        block.colorGreen,
-        block.colorBlue
-    );
+    if (!batch_drawing) {
 
-    /*
-     * Draw all visible faces inside one glBegin/glEnd.
-     */
+        glBegin(GL_QUADS);
 
-    glBegin(GL_QUADS);
+        batch_drawing = true;
+    }
 
 
-    // Top (+Y)
+    /* -------------------- Top -------------------- */
 
     if (faces & FACE_TOP) {
 
-        glVertex3fv(v_mpp);
-        glVertex3fv(v_ppp);
-        glVertex3fv(v_ppm);
-        glVertex3fv(v_mpm);
+        draw_face(
+            b,
+            block_get_texture_tile(b->type, FACE_TOP),
+            v_mpp,
+            v_ppp,
+            v_ppm,
+            v_mpm
+        );
 
         drawn_faces_count++;
     }
 
 
-    // Bottom (-Y)
+    /* -------------------- Bottom -------------------- */
 
     if (faces & FACE_BOTTOM) {
 
-        glVertex3fv(v_mmm);
-        glVertex3fv(v_pmm);
-        glVertex3fv(v_pmp);
-        glVertex3fv(v_mmp);
+        draw_face(
+            b,
+            block_get_texture_tile(b->type, FACE_BOTTOM),
+            v_mmm,
+            v_pmm,
+            v_pmp,
+            v_mmp
+        );
 
         drawn_faces_count++;
     }
 
 
-    // Front (+Z)
+    /* -------------------- Front -------------------- */
 
     if (faces & FACE_FRONT) {
 
-        glVertex3fv(v_mmp);
-        glVertex3fv(v_pmp);
-        glVertex3fv(v_ppp);
-        glVertex3fv(v_mpp);
+        draw_face(
+            b,
+            block_get_texture_tile(b->type, FACE_FRONT),
+            v_mmp,
+            v_pmp,
+            v_ppp,
+            v_mpp
+        );
 
         drawn_faces_count++;
     }
 
 
-    // Back (-Z)
-
+    /* -------------------- Back -------------------- */
     if (faces & FACE_BACK) {
 
-        glVertex3fv(v_mmm);
-        glVertex3fv(v_mpm);
-        glVertex3fv(v_ppm);
-        glVertex3fv(v_pmm);
+        draw_face(
+            b,
+            block_get_texture_tile(b->type, FACE_BACK),
+            v_mmm,
+            v_pmm,
+            v_ppm,
+            v_mpm
+        );
 
         drawn_faces_count++;
     }
 
 
-    // Right (+X)
+    /* -------------------- Right -------------------- */
 
     if (faces & FACE_RIGHT) {
 
-        glVertex3fv(v_pmm);
-        glVertex3fv(v_ppm);
-        glVertex3fv(v_ppp);
-        glVertex3fv(v_pmp);
+        draw_face(
+            b,
+            block_get_texture_tile(b->type, FACE_RIGHT),
+            v_pmm,
+            v_pmp,
+            v_ppp,
+            v_ppm
+        );
 
         drawn_faces_count++;
     }
 
 
-    // Left (-X)
+    /* -------------------- Left -------------------- */
 
     if (faces & FACE_LEFT) {
 
-        glVertex3fv(v_mmm);
-        glVertex3fv(v_mmp);
-        glVertex3fv(v_mpp);
-        glVertex3fv(v_mpm);
+        draw_face(
+            b,
+            block_get_texture_tile(b->type, FACE_LEFT),
+            v_mmm,
+            v_mmp,
+            v_mpp,
+            v_mpm
+        );
 
         drawn_faces_count++;
     }
 
 
-    glEnd();
+    /* -------------------- Finish Batch -------------------- */
 
-    glPopMatrix();
+    if (!batch_mode) {
+
+        glEnd();
+
+        batch_drawing = false;
+    }
 }
