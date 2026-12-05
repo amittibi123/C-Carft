@@ -133,10 +133,10 @@ Chank chank_gen(
                 if (y == surface_y) {
                     type = BLOCK_GRASS;
                 }
-                else if (y >= surface_y - 3) {
+                else if (y >= surface_y - 1) {
                     type = BLOCK_DIRT;
                 }
-                else {
+                else if (y > surface_y - 5){
                     type = BLOCK_STONE;
                 }
 

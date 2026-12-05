@@ -147,7 +147,7 @@ int main(void)
 
     Player player = player_create(
         4.0f,
-        10.0f,
+        60.0f,
         12.0f,
         &cam
     );
@@ -155,13 +155,13 @@ int main(void)
 
     /* -------------------- World Settings -------------------- */
 
-    const int chunk_radius = 5;
+    const int chunk_radius = 3;
 
     const int seed = rand();
 
-    const int scale = 15;
+    const int scale = 25;
 
-    const float amplitude = 10.0f;
+    const float amplitude = 20.0f;
 
 
     /* -------------------- FPS -------------------- */
@@ -308,12 +308,7 @@ int main(void)
 
         /* -------------------- Clear Screen -------------------- */
 
-        glClearColor(
-            0.08f,
-            0.09f,
-            0.13f,
-            1.0f
-        );
+        glClearColor(0.5f, 0.7f, 1.0f, 1.0f);
 
         glClear(
             GL_COLOR_BUFFER_BIT |
@@ -354,7 +349,7 @@ int main(void)
             fflush(stdout);
         }
 
-        
+
 
 
         /* -------------------- Model View -------------------- */
