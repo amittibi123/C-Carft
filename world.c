@@ -251,7 +251,39 @@ bool world_has_chunk_at(
 
     return found;
 }
+Block *world_get_block_at_locked(
+    World *world,
+    int x,
+    int y,
+    int z
+)
+{
+    for (size_t i = 0; i < world->chunks.count; i++) {
 
+        Chank *chunk = (Chank *)list_get_locked(
+            &world->chunks,
+            i
+        );
+
+        if (!chunk)
+            continue;
+
+        int localX = x - chunk->startX;
+        int localY = y - chunk->startY;
+        int localZ = z - chunk->startZ;
+
+        if (
+            localX < 0 || localX >= CHANK_SIZE ||
+            localY < 0 || localY >= CHANK_HIGHT ||
+            localZ < 0 || localZ >= CHANK_SIZE
+        )
+            continue;
+
+        return &chunk->blocks[localX][localZ][localY];
+    }
+
+    return NULL;
+}
 
 /* -------------------- Remove Distant Chunks -------------------- */
 

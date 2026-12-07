@@ -134,12 +134,14 @@ static bool is_block_solid(
         return block_is_solid(&blocks[x][z][y]);
     }
 
-    return world_has_block_at_locked(
-        world,
+    Block *neighbor = world_get_block_at_locked(
+        (World *)world,
         wx,
         wy,
         wz
     );
+
+    return block_is_solid(neighbor);
 }
 
 

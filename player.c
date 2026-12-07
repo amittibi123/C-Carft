@@ -5,6 +5,7 @@
 #include <SDL2/SDL.h>
 
 #include <math.h>
+#include <limits.h>
 #include <stdbool.h>
 
 
@@ -162,6 +163,111 @@ void player_update_camera(Player *player)
     camera->z = entity->z;
 }
 
+
+Block *player_raycast(
+    Player *player,
+    const World *world,
+    float max_distance
+)
+{
+    if (!player || !player->camera || !world)
+        return NULL;
+
+    RaycastHit *hit = &player->raycast;
+    hit->hit = false;
+
+    float yaw = -1*player->camera->yaw * DEG2RAD;
+    float pitch = player->camera->pitch * DEG2RAD;
+
+    float dx = cosf(pitch) * sinf(yaw);
+    float dy = sinf(pitch);
+    float dz = -cosf(pitch) * cosf(yaw);
+
+    float ox = player->entity.x;
+    float oy = player->entity.y + PLAYER_HEIGHT - 0.35f;
+    float oz = player->entity.z;
+
+    int x = (int)floorf(ox);
+    int y = (int)floorf(oy);
+    int z = (int)floorf(oz);
+
+    int stepX = (dx > 0) - (dx < 0);
+    int stepY = (dy > 0) - (dy < 0);
+    int stepZ = (dz > 0) - (dz < 0);
+
+    float deltaX = (dx != 0) ? fabsf(1.0f / dx) : INFINITY;
+    float deltaY = (dy != 0) ? fabsf(1.0f / dy) : INFINITY;
+    float deltaZ = (dz != 0) ? fabsf(1.0f / dz) : INFINITY;
+
+    float maxX = (dx > 0)
+        ? (floorf(ox) + 1.0f - ox) * deltaX
+        : (ox - floorf(ox)) * deltaX;
+
+    float maxY = (dy > 0)
+        ? (floorf(oy) + 1.0f - oy) * deltaY
+        : (oy - floorf(oy)) * deltaY;
+
+    float maxZ = (dz > 0)
+        ? (floorf(oz) + 1.0f - oz) * deltaZ
+        : (oz - floorf(oz)) * deltaZ;
+
+    int previousX = x;
+    int previousY = y;
+    int previousZ = z;
+
+    float distance = 0.0f;
+
+    list_read_lock(&world->chunks);
+
+    while (distance <= max_distance) {
+
+        Block *block = world_get_block_at_locked(
+            (World *)world,
+            x, y, z
+        );
+
+        if (block && block->type != BLOCK_AIR) {
+
+            hit->hit = true;
+
+            hit->x = x;
+            hit->y = y;
+            hit->z = z;
+
+            hit->previous_x = previousX;
+            hit->previous_y = previousY;
+            hit->previous_z = previousZ;
+
+            list_read_unlock(&world->chunks);
+
+            return block;
+        }
+
+        previousX = x;
+        previousY = y;
+        previousZ = z;
+
+        if (maxX < maxY && maxX < maxZ) {
+            distance = maxX;
+            maxX += deltaX;
+            x += stepX;
+        }
+        else if (maxY < maxZ) {
+            distance = maxY;
+            maxY += deltaY;
+            y += stepY;
+        }
+        else {
+            distance = maxZ;
+            maxZ += deltaZ;
+            z += stepZ;
+        }
+    }
+
+    list_read_unlock(&world->chunks);
+
+    return NULL;
+}
 
 /* -------------------- Update -------------------- */
 

@@ -155,7 +155,7 @@ int main(void)
 
     /* -------------------- World Settings -------------------- */
 
-    const int chunk_radius = 3;
+    const int chunk_radius = 7;
 
     const int seed = rand();
 
@@ -268,6 +268,7 @@ int main(void)
             }
 
 
+
             /* -------------------- Mouse Movement -------------------- */
 
             if (
@@ -287,6 +288,18 @@ int main(void)
 
                 if (cam.pitch < -89.0f)
                     cam.pitch = -89.0f;
+
+
+            }
+
+            if (event.type == SDL_MOUSEBUTTONDOWN &&
+                event.button.button == SDL_BUTTON_LEFT) {
+
+                Block *block = player_raycast(&player, &world, 6.0f);
+
+                if (block) {
+                    block->type = BLOCK_AIR;
+                }
             }
         }
 

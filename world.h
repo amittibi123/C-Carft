@@ -20,6 +20,12 @@ void world_storage_wait(World *world);
 
 void world_add_chunk(World *world, Chank chunk);
 bool world_has_chunk_at(const World *world, int startX, int startY, int startZ);
+Block *world_get_block_at_locked(
+    World *world,
+    int x,
+    int y,
+    int z
+);
 
 /* חייבים להחזיק Read Lock של world->chunks בזמן הקריאה */
 bool world_has_block_at_locked(const World *world, int x, int y, int z);

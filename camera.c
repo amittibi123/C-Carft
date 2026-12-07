@@ -84,13 +84,11 @@ void draw_center_crosshair(
 ) {
     GLboolean depth_was_enabled = glIsEnabled(GL_DEPTH_TEST);
 
-    if (depth_was_enabled)
-        glDisable(GL_DEPTH_TEST);
+    glDisable(GL_DEPTH_TEST);
 
     glMatrixMode(GL_PROJECTION);
     glPushMatrix();
     glLoadIdentity();
-
     glOrtho(-1.0, 1.0, -1.0, 1.0, -1.0, 1.0);
 
     glMatrixMode(GL_MODELVIEW);
@@ -102,11 +100,13 @@ void draw_center_crosshair(
 
     glBegin(GL_LINES);
 
-        glVertex2f(-size_ndc, size_ndc);
-        glVertex2f(size_ndc, -size_ndc);
+        // קו אופקי
+        glVertex2f(-size_ndc, 0.0f);
+        glVertex2f( size_ndc, 0.0f);
 
-        glVertex2f(-size_ndc, -size_ndc);
-        glVertex2f(size_ndc, size_ndc);
+        // קו אנכי
+        glVertex2f(0.0f, -size_ndc);
+        glVertex2f(0.0f,  size_ndc);
 
     glEnd();
 
@@ -120,5 +120,3 @@ void draw_center_crosshair(
     if (depth_was_enabled)
         glEnable(GL_DEPTH_TEST);
 }
-
-

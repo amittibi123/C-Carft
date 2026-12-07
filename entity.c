@@ -10,7 +10,7 @@
 
 #define COLLISION_EPSILON 0.0001f
 #define MAX_MOVE_STEP 0.2f
-
+#define GROUND_CHECK_DISTANCE 0.02f
 
 /* -------------------- Create -------------------- */
 
@@ -166,7 +166,14 @@ static bool entity_collides_at_locked(
         for (int by = startY; by <= endY; by++) {
             for (int bz = startZ; bz <= endZ; bz++) {
 
-                if (world_has_block_at_locked(world, bx, by, bz))
+                Block *block = world_get_block_at_locked(
+                    (World *)world,
+                    bx,
+                    by,
+                    bz
+                );
+
+                if (block && block->type != BLOCK_AIR)
                     return true;
 
             }
@@ -364,56 +371,40 @@ static void entity_move_axis_locked(
 
 /* -------------------- Update -------------------- */
 
+
+static bool entity_has_ground_locked(
+    const Entity *entity,
+    const World *world
+) {
+    return entity_collides_at_locked(
+        entity,
+        world,
+        entity->x,
+        entity->y - GROUND_CHECK_DISTANCE,
+        entity->z
+    );
+}
+
 void entity_update(Entity *entity, const World *world, float dt)
 {
     if (!entity || !entity->isActive || dt <= 0.0f)
         return;
 
-    /*
-     * Apply gravity once per update.
-     */
-
-    if (entity->useGravity) {
-        entity_apply_gravity(entity, dt);
-    }
-
-    /*
-     * Moving upwards means the entity is no longer grounded.
-     */
-
-    if (entity->yVelocity > 0.0f) {
-        entity->isGrounded = false;
-    }
-
-    float moveX = entity->xVelocity * dt;
-    float moveY = entity->yVelocity * dt;
-    float moveZ = entity->zVelocity * dt;
-
-    /*
-     * Without a world, movement is unrestricted.
-     */
-
     if (!world) {
-        entity->x += moveX;
-        entity->y += moveY;
-        entity->z += moveZ;
+        entity_apply_gravity(entity, dt);
+
+        entity->x += entity->xVelocity * dt;
+        entity->y += entity->yVelocity * dt;
+        entity->z += entity->zVelocity * dt;
 
         return;
     }
 
-    /*
-     * Lock the world while checking collisions.
-     *
-     * world_has_block_at_locked requires this lock.
-     */
-
     list_read_lock(&world->chunks);
 
-    /*
-     * Move independently on each axis.
-     *
-     * This allows sliding along walls.
-     */
+    // Move horizontally first.
+    float moveX = entity->xVelocity * dt;
+    float moveZ = entity->zVelocity * dt;
 
     entity_move_axis_locked(
         entity,
@@ -428,6 +419,24 @@ void entity_update(Entity *entity, const World *world, float dt)
         moveZ,
         AXIS_Z
     );
+
+    // Check if the entity is still standing on a block.
+    if (entity->isGrounded && entity->yVelocity <= 0.0f) {
+        if (!entity_has_ground_locked(entity, world)) {
+            entity->isGrounded = false;
+        }
+    }
+
+    // Jumping means the entity is no longer grounded.
+    if (entity->yVelocity > 0.0f) {
+        entity->isGrounded = false;
+    }
+
+    // Apply gravity after checking the ground.
+    entity_apply_gravity(entity, dt);
+
+    // Move vertically.
+    float moveY = entity->yVelocity * dt;
 
     entity_move_axis_locked(
         entity,
