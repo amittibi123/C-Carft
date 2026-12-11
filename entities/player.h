@@ -6,6 +6,7 @@
 #include "entity.h"
 #include "camera.h"
 #include "world.h"
+#include "entityObject.h"
 
 typedef struct World World;
 
@@ -28,14 +29,15 @@ typedef struct {
     RaycastHit raycast;
 } Player;
 
+void init_player(EntityObject *entityObject);
 
 /* Create */
 
 Player player_create(float x, float y, float z, Camera *cam);
 
 /* Update */
-
-void player_update(Player *player, const World *world, float dt);
+//Inherited
+void player_update(void *ptr, const World *world, float dt);
 
 
 /* Movement */
@@ -64,7 +66,7 @@ Block *world_get_block_at_locked(
 
 
 /* Render */
-
-void player_draw(Player *player);
+//Inherited
+void player_draw(const void *ptr);
 
 #endif

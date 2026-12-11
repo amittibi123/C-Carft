@@ -1,5 +1,4 @@
 #include "player.h"
-
 #include "world.h"
 
 #include <SDL2/SDL.h>
@@ -19,6 +18,20 @@
 #define PLAYER_JUMP   5.0f
 
 #define CAMERA_EYE_HEIGHT 0.6f
+
+// -------------------- init -------------------
+
+void init_player(EntityObject *entityObject)
+{
+    init_entity_type(
+        entityObject,
+        ENTITY_TYPE_PLAYER,
+        player_update,
+        entity_set_gravity,
+        entity_enable_gravity,
+        player_draw
+    );
+}
 
 
 /* -------------------- Create -------------------- */
@@ -271,12 +284,14 @@ Block *player_raycast(
 
 /* -------------------- Update -------------------- */
 
+//overwrite
 void player_update(
-    Player *player,
+    void *ptr,
     const World *world,
     float dt
 ) {
-    if (!player || !player->camera || dt <= 0.0f)
+    Player *player = ptr;
+    if (!ptr || !player->camera || dt <= 0.0f)
         return;
 
     const Uint8 *keys = SDL_GetKeyboardState(NULL);
@@ -338,11 +353,13 @@ void player_update(
 
 
 /* -------------------- Render -------------------- */
-
-void player_draw(Player *player)
+//Inherited
+void player_draw(const void *ptr)
 {
-    if (!player)
+    if (!ptr)
         return;
+
+    const Player *player = ptr;
 
     entity_draw(&player->entity);
 }

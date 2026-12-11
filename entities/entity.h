@@ -3,9 +3,16 @@
 
 #include <stdbool.h>
 
+typedef enum{
+    ENTITY_TYPE_PLAYER = 0,
+    ENTITY_TYPE_AMOUNT
+} EntityType;
+
 typedef struct World World;
 
 typedef struct {
+    EntityType type;
+
     float x;
     float y;
     float z;
@@ -40,18 +47,18 @@ Entity entity_create(
 
 /* Update */
 
-void entity_update(Entity *entity, const World *world, float dt);
+void entity_update(void *ptr, const World *world, float dt);
 
 
 /* Physics */
 
 void entity_apply_gravity(Entity *entity, float dt);
-void entity_set_gravity(Entity *entity, float gravity);
-void entity_enable_gravity(Entity *entity, bool enabled);
+void entity_set_gravity(void *ptr, float gravity);
+void entity_enable_gravity(void *ptr, bool enabled);
 
 
 /* Render */
 
-void entity_draw(const Entity *entity);
+void entity_draw(void *ptr);
 
 #endif

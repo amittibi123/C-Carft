@@ -1,10 +1,10 @@
 CC = cc
-CFLAGS = -Wall -Wextra -g -MMD -MP $(shell sdl2-config --cflags)
+CFLAGS = -Wall -Wextra -g -MMD -MP -I. -Ientities $(shell sdl2-config --cflags)
 LDFLAGS = $(shell sdl2-config --libs) -lSDL2_image -lGL -lGLU -lm -pthread
 
 TARGET = game
 BUILD_DIR = build
-SRCS = block.c camera.c chank.c entity.c list.c main.c player.c world.c textures.c
+SRCS = block.c camera.c chank.c entities/entity.c entities/entityObject.c entities/player.c list.c main.c world.c textures.c
 OBJS = $(SRCS:%.c=$(BUILD_DIR)/%.o)
 DEPS = $(OBJS:.o=.d)
 

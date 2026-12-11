@@ -11,7 +11,6 @@
 #define COLLISION_EPSILON 0.0001f
 #define MAX_MOVE_STEP 0.2f
 #define GROUND_CHECK_DISTANCE 0.02f
-
 /* -------------------- Create -------------------- */
 
 Entity entity_create(
@@ -68,8 +67,9 @@ void entity_apply_gravity(Entity *entity, float dt)
 }
 
 
-void entity_set_gravity(Entity *entity, float gravity)
+void entity_set_gravity(void *ptr, float gravity)
 {
+    Entity *entity = ptr;
     if (!entity || gravity < 0.0f)
         return;
 
@@ -77,8 +77,9 @@ void entity_set_gravity(Entity *entity, float gravity)
 }
 
 
-void entity_enable_gravity(Entity *entity, bool enabled)
+void entity_enable_gravity(void *ptr, bool enabled)
 {
+    Entity *entity = ptr;
     if (!entity)
         return;
 
@@ -385,8 +386,9 @@ static bool entity_has_ground_locked(
     );
 }
 
-void entity_update(Entity *entity, const World *world, float dt)
+void entity_update(void *ptr, const World *world, float dt)
 {
+    Entity *entity = ptr;
     if (!entity || !entity->isActive || dt <= 0.0f)
         return;
 
@@ -451,8 +453,9 @@ void entity_update(Entity *entity, const World *world, float dt)
 
 /* -------------------- Render -------------------- */
 
-void entity_draw(const Entity *entity)
+void entity_draw(void *ptr)
 {
+    Entity *entity = ptr;
     if (!entity || !entity->isActive)
         return;
 
