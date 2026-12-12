@@ -27,6 +27,9 @@ Block *world_get_block_at_locked(
     int z
 );
 
+/* Thread-safe block update. Returns false when the target chunk is not loaded. */
+bool world_set_block_at(World *world, int x, int y, int z, BlockType type);
+
 /* חייבים להחזיק Read Lock של world->chunks בזמן הקריאה */
 bool world_has_block_at_locked(const World *world, int x, int y, int z);
 

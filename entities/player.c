@@ -58,8 +58,11 @@ Player player_create(
         .jumpForce = PLAYER_JUMP,
 
         .isMoving = false,
-        .jumpWasPressed = false
+        .jumpWasPressed = false,
+        .controlsEnabled = true
     };
+
+    player.entity.type = ENTITY_TYPE_PLAYER;
 
     entity_enable_gravity(&player.entity, true);
 
@@ -177,14 +180,14 @@ void player_update_camera(Player *player)
 }
 
 
-Block *player_raycast(
+bool player_raycast(
     Player *player,
     const World *world,
     float max_distance
 )
 {
     if (!player || !player->camera || !world)
-        return NULL;
+        return false;
 
     RaycastHit *hit = &player->raycast;
     hit->hit = false;
@@ -196,13 +199,15 @@ Block *player_raycast(
     float dy = sinf(pitch);
     float dz = -cosf(pitch) * cosf(yaw);
 
-    float ox = player->entity.x;
-    float oy = player->entity.y + PLAYER_HEIGHT - 0.35f;
-    float oz = player->entity.z;
+    /* Use the actual camera position so the ray follows the screen crosshair. */
+    float ox = player->camera->x;
+    float oy = player->camera->y;
+    float oz = player->camera->z;
 
-    int x = (int)floorf(ox);
-    int y = (int)floorf(oy);
-    int z = (int)floorf(oz);
+    /* Blocks are centered on integer world coordinates and occupy +/- 0.5. */
+    int x = (int)floorf(ox + 0.5f);
+    int y = (int)floorf(oy + 0.5f);
+    int z = (int)floorf(oz + 0.5f);
 
     int stepX = (dx > 0) - (dx < 0);
     int stepY = (dy > 0) - (dy < 0);
@@ -212,17 +217,13 @@ Block *player_raycast(
     float deltaY = (dy != 0) ? fabsf(1.0f / dy) : INFINITY;
     float deltaZ = (dz != 0) ? fabsf(1.0f / dz) : INFINITY;
 
-    float maxX = (dx > 0)
-        ? (floorf(ox) + 1.0f - ox) * deltaX
-        : (ox - floorf(ox)) * deltaX;
+    float boundaryX = stepX > 0 ? (float)x + 0.5f : (float)x - 0.5f;
+    float boundaryY = stepY > 0 ? (float)y + 0.5f : (float)y - 0.5f;
+    float boundaryZ = stepZ > 0 ? (float)z + 0.5f : (float)z - 0.5f;
 
-    float maxY = (dy > 0)
-        ? (floorf(oy) + 1.0f - oy) * deltaY
-        : (oy - floorf(oy)) * deltaY;
-
-    float maxZ = (dz > 0)
-        ? (floorf(oz) + 1.0f - oz) * deltaZ
-        : (oz - floorf(oz)) * deltaZ;
+    float maxX = stepX == 0 ? INFINITY : (boundaryX - ox) / dx;
+    float maxY = stepY == 0 ? INFINITY : (boundaryY - oy) / dy;
+    float maxZ = stepZ == 0 ? INFINITY : (boundaryZ - oz) / dz;
 
     int previousX = x;
     int previousY = y;
@@ -250,10 +251,11 @@ Block *player_raycast(
             hit->previous_x = previousX;
             hit->previous_y = previousY;
             hit->previous_z = previousZ;
+            hit->blockType = block->type;
 
             list_read_unlock(&world->chunks);
 
-            return block;
+            return true;
         }
 
         previousX = x;
@@ -279,7 +281,7 @@ Block *player_raycast(
 
     list_read_unlock(&world->chunks);
 
-    return NULL;
+    return false;
 }
 
 /* -------------------- Update -------------------- */
@@ -296,23 +298,20 @@ void player_update(
 
     const Uint8 *keys = SDL_GetKeyboardState(NULL);
 
-    /*
-     * Read movement input.
-     */
-
+    /* Inventory mode disables player input, but gravity and collision still run. */
     float forward = 0.0f;
     float right = 0.0f;
 
-    if (keys[SDL_SCANCODE_W])
+    if (player->controlsEnabled && keys[SDL_SCANCODE_W])
         forward += 1.0f;
 
-    if (keys[SDL_SCANCODE_S])
+    if (player->controlsEnabled && keys[SDL_SCANCODE_S])
         forward -= 1.0f;
 
-    if (keys[SDL_SCANCODE_D])
+    if (player->controlsEnabled && keys[SDL_SCANCODE_D])
         right += 1.0f;
 
-    if (keys[SDL_SCANCODE_A])
+    if (player->controlsEnabled && keys[SDL_SCANCODE_A])
         right -= 1.0f;
 
     /*
@@ -326,7 +325,7 @@ void player_update(
      * Holding Space will not cause automatic repeated jumping.
      */
 
-    bool jumpPressed = keys[SDL_SCANCODE_SPACE];
+    bool jumpPressed = player->controlsEnabled && keys[SDL_SCANCODE_SPACE];
 
     if (jumpPressed && !player->jumpWasPressed) {
         player_jump(player);
@@ -349,6 +348,21 @@ void player_update(
      */
 
     player_update_camera(player);
+}
+
+
+void player_set_controls_enabled(Player *player, bool enabled)
+{
+    if (!player)
+        return;
+
+    player->controlsEnabled = enabled;
+    if (!enabled) {
+        player->entity.xVelocity = 0.0f;
+        player->entity.zVelocity = 0.0f;
+        player->isMoving = false;
+        player->jumpWasPressed = false;
+    }
 }
 
 

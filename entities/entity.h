@@ -3,8 +3,10 @@
 
 #include <stdbool.h>
 
-typedef enum{
-    ENTITY_TYPE_PLAYER = 0,
+typedef enum {
+    ENTITY_TYPE_NONE = 0,
+    ENTITY_TYPE_PLAYER,
+    ENTITY_TYPE_ITEM,
     ENTITY_TYPE_AMOUNT
 } EntityType;
 
@@ -59,6 +61,6 @@ void entity_enable_gravity(void *ptr, bool enabled);
 
 /* Render */
 
-void entity_draw(void *ptr);
+void entity_draw(const void *ptr);
 
 #endif

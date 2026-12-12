@@ -1,4 +1,5 @@
 #include "camera.h"
+#include <math.h>
 /* -------------------- Camera -------------------- */
 
 void camera_apply(const Camera *cam)

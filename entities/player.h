@@ -4,20 +4,20 @@
 #include <stdbool.h>
 
 #include "entity.h"
+#include "../block.h"
 #include "camera.h"
 #include "world.h"
 #include "entityObject.h"
-
-typedef struct World World;
 
 typedef struct {
     bool hit;
     int x, y, z;
     int previous_x, previous_y, previous_z;
+    BlockType blockType;
 } RaycastHit;
 
-typedef struct {
-    Entity entity;
+typedef struct Player {
+    Entity entity; /* Keep first: Player* can be passed through Entity*. */
     Camera *camera;
 
     float movementSpeed;
@@ -25,48 +25,19 @@ typedef struct {
 
     bool isMoving;
     bool jumpWasPressed;
+    bool controlsEnabled;
 
     RaycastHit raycast;
 } Player;
 
 void init_player(EntityObject *entityObject);
-
-/* Create */
-
 Player player_create(float x, float y, float z, Camera *cam);
-
-/* Update */
-//Inherited
 void player_update(void *ptr, const World *world, float dt);
-
-
-/* Movement */
-
 void player_jump(Player *player);
-
 void player_move(Player *player, float forward, float right);
-
-
-/* Camera */
-
 void player_update_camera(Player *player);
-Block *player_raycast(
-    Player *player,
-    const World *world,
-    float max_distance
-);
-Block *world_get_block_at_locked(
-    World *world,
-    int x,
-    int y,
-    int z
-);
-/* Raycast */
-
-
-
-/* Render */
-//Inherited
+bool player_raycast(Player *player, const World *world, float max_distance);
+void player_set_controls_enabled(Player *player, bool enabled);
 void player_draw(const void *ptr);
 
 #endif

@@ -285,6 +285,34 @@ Block *world_get_block_at_locked(
     return NULL;
 }
 
+
+bool world_set_block_at(World *world, int x, int y, int z, BlockType type)
+{
+    if (!world)
+        return false;
+
+    bool changed = false;
+
+    list_write_lock(&world->chunks);
+
+    Block *block = world_get_block_at_locked(world, x, y, z);
+
+    if (block) {
+        block->type = type;
+        block->size = (type == BLOCK_AIR) ? 0.0f : 1.0f;
+
+        block->x = x;
+        block->y = y;
+        block->z = z;
+
+        changed = true;
+    }
+
+    list_write_unlock(&world->chunks);
+
+    return changed;
+}
+
 /* -------------------- Remove Distant Chunks -------------------- */
 
 static void storage_remove_distant_chunks(

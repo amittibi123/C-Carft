@@ -108,7 +108,8 @@ static bool block_is_solid(const Block *block)
     return (
     block->type == BLOCK_DIRT ||
     block->type == BLOCK_STONE ||
-    block->type == BLOCK_GRASS
+    block->type == BLOCK_GRASS ||
+    block->type == BLOCK_SAND
 );
 }
 
@@ -328,6 +329,7 @@ static int block_get_texture_tile(
         /* -------------------- Dirt -------------------- */
 
         case BLOCK_DIRT:
+        case BLOCK_SAND: /* Temporary atlas fallback until a sand tile is added. */
 
             return 2;
 

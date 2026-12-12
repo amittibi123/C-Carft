@@ -22,6 +22,7 @@ Entity entity_create(
     float depth
 ) {
     Entity entity = {
+        .type = ENTITY_TYPE_NONE,
         .x = x,
         .y = y,
         .z = z,
@@ -453,9 +454,9 @@ void entity_update(void *ptr, const World *world, float dt)
 
 /* -------------------- Render -------------------- */
 
-void entity_draw(void *ptr)
+void entity_draw(const void *ptr)
 {
-    Entity *entity = ptr;
+    const Entity *entity = ptr;
     if (!entity || !entity->isActive)
         return;
 
