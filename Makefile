@@ -33,6 +33,8 @@ SRCS = \
     inventory/inventory.c \
     list.c \
     main.c \
+    manu.c \
+    savegame.c\
     world.c \
     textures.c
 

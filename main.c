@@ -18,6 +18,8 @@
 #include "items/itemObject.h"
 #include "items/itemEntity.h"
 #include "inventory/inventory.h"
+#include "manu.h"
+#include "savegame.h"
 
 #define SCREEN_W 1600
 #define SCREEN_H 900
@@ -170,6 +172,33 @@ int main(void)
     glViewport(0, 0, drawableWidth, drawableHeight);
     glEnable(GL_DEPTH_TEST);
 
+    /* -------------------- Main Menu -------------------- */
+
+    SDL_SetRelativeMouseMode(SDL_FALSE);
+    char selected_save[SAVE_NAME_MAX] = {0};
+    if (!menu_run(win, windowWidth, windowHeight,selected_save, sizeof(selected_save)))
+    {
+        SDL_GL_DeleteContext(gl_ctx);
+        SDL_DestroyWindow(win);
+        SDL_Quit();
+        return 0;
+    }
+
+    SaveMeta saveMeta;
+
+    if (!save_load_meta(selected_save, &saveMeta)) {
+        save_meta_defaults(&saveMeta);
+        saveMeta.seed = rand();
+
+        if (!save_write_meta(selected_save, &saveMeta)) {
+            fprintf(stderr, "Failed to create save metadata.\n");
+            SDL_GL_DeleteContext(gl_ctx);
+            SDL_DestroyWindow(win);
+            SDL_Quit();
+            return 1;
+        }
+    }
+
     /* -------------------- Initialize Textures -------------------- */
 
     if (!block_textures_init()) {
@@ -202,10 +231,23 @@ int main(void)
     );
     glMatrixMode(GL_MODELVIEW);
 
+
+
     /* -------------------- World -------------------- */
 
     World world = world_create();
 
+    char chunkDir[WORLD_DIR_MAX];
+    save_chunk_dir(selected_save, chunkDir, sizeof(chunkDir));
+
+    if (!world_set_directory(&world, chunkDir)) {
+        fprintf(stderr, "Failed to set world directory: %s\n", chunkDir);
+        world_free(&world);
+        SDL_GL_DeleteContext(gl_ctx);
+        SDL_DestroyWindow(win);
+        SDL_Quit();
+        return 1;
+    }
     /* -------------------- Camera -------------------- */
 
     Camera cam = {
@@ -250,10 +292,9 @@ int main(void)
     /* -------------------- World Settings -------------------- */
 
     const int chunk_radius = 7;
-    const int seed = rand();
-    const int scale = 25;
-    const float amplitude = 20.0f;
-
+    const int seed = saveMeta.seed;
+    const int scale = saveMeta.scale;
+    const float amplitude = saveMeta.amplitude;
     /* -------------------- FPS -------------------- */
 
     Uint32 fps_last_time = SDL_GetTicks();
@@ -461,7 +502,15 @@ int main(void)
     }
 
     /* -------------------- Shutdown -------------------- */
+    saveMeta.hasPlayer = true;
+    saveMeta.playerX = player.entity.x;
+    saveMeta.playerY = player.entity.y;
+    saveMeta.playerZ = player.entity.z;
 
+    if (!save_write_meta(selected_save, &saveMeta))
+        fprintf(stderr, "Failed to save world metadata.\n");
+
+    world_free(&world);
     world_free(&world);
     list_free(&itemEntities);
     item_object_free(&itemObject);

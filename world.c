@@ -1,5 +1,6 @@
 #include "world.h"
 
+#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,8 +8,11 @@
 #include <pthread.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+
 #include "frustum.h"
-#define CHUNK_CACHE_DIR "chunks_bin"
+
+#define DEFAULT_CHUNK_CACHE_DIR "chunks_bin"
+#define CHUNK_PATH_MAX (WORLD_DIR_MAX + 96)
 
 /* -------------------- Disk Format -------------------- */
 
@@ -34,7 +38,6 @@ struct StorageState {
     bool stop;
     bool pending;
     bool busy;
-
     bool has_request;
 
     float cam_x;
@@ -55,55 +58,102 @@ struct StorageState {
 /* -------------------- Utilities -------------------- */
 
 static int floor_div_chunk(float pos) {
-    return (int) floorf(pos / (float) CHANK_SIZE);
+    return (int)floorf(pos / (float)CHANK_SIZE);
 }
 
 
-static void ensure_cache_dir(void) {
-    struct stat st = {0};
+/*
+ * Creates a directory and all missing parent directories.
+ * For example: saves/world1/chunks
+ */
+static bool ensure_directory_path(const char *path) {
+    if (!path || !path[0])
+        return false;
 
-    if (stat(CHUNK_CACHE_DIR, &st) == -1) {
-        mkdir(CHUNK_CACHE_DIR, 0755);
+    char temp[WORLD_DIR_MAX];
+
+    size_t length = strlen(path);
+
+    if (length >= sizeof(temp))
+        return false;
+
+    memcpy(temp, path, length + 1);
+
+    for (char *p = temp + 1; *p; p++) {
+        if (*p != '/')
+            continue;
+
+        *p = '\0';
+
+        if (mkdir(temp, 0755) != 0 && errno != EEXIST)
+            return false;
+
+        *p = '/';
     }
+
+    if (mkdir(temp, 0755) != 0 && errno != EEXIST)
+        return false;
+
+    struct stat st;
+
+    return stat(temp, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
 
-static void chunk_bin_path(
+static bool ensure_cache_dir(const World *world) {
+    if (!world || !world->dir[0])
+        return false;
+
+    return ensure_directory_path(world->dir);
+}
+
+
+static bool chunk_bin_path(
+    const World *world,
     char *buf,
     size_t size,
     int startX,
     int startY,
     int startZ
 ) {
-    snprintf(
+    if (!world || !world->dir[0] || !buf || size == 0)
+        return false;
+
+    int written = snprintf(
         buf,
         size,
         "%s/chunk_%d_%d_%d.bin",
-        CHUNK_CACHE_DIR,
+        world->dir,
         startX,
         startY,
         startZ
     );
+
+    return written >= 0 && (size_t)written < size;
 }
 
 
 /* -------------------- Save Chunk -------------------- */
 
-static bool chunk_save_bin(const Chank *chunk) {
-    if (!chunk)
+static bool chunk_save_bin(const World *world, const Chank *chunk) {
+    if (!world || !chunk)
         return false;
 
-    ensure_cache_dir();
+    if (!ensure_cache_dir(world))
+        return false;
 
-    char path[256];
+    char path[CHUNK_PATH_MAX];
 
-    chunk_bin_path(
+    if (!chunk_bin_path(
+        world,
         path,
         sizeof(path),
         chunk->startX,
         chunk->startY,
         chunk->startZ
-    );
+    )) {
+        return false;
+    }
 
     FILE *f = fopen(path, "wb");
 
@@ -130,31 +180,37 @@ static bool chunk_save_bin(const Chank *chunk) {
     size_t written = fwrite(data, sizeof(*data), 1, f);
 
     free(data);
-    fclose(f);
 
-    return written == 1;
+    bool close_ok = fclose(f) == 0;
+
+    return written == 1 && close_ok;
 }
+
 
 /* -------------------- Load Chunk -------------------- */
 
 static bool chunk_load_bin(
+    const World *world,
     Chank *out_chunk,
     int startX,
     int startY,
     int startZ
 ) {
-    if (!out_chunk)
+    if (!world || !out_chunk)
         return false;
 
-    char path[256];
+    char path[CHUNK_PATH_MAX];
 
-    chunk_bin_path(
+    if (!chunk_bin_path(
+        world,
         path,
         sizeof(path),
         startX,
         startY,
         startZ
-    );
+    )) {
+        return false;
+    }
 
     FILE *f = fopen(path, "rb");
 
@@ -177,6 +233,18 @@ static bool chunk_load_bin(
         return false;
     }
 
+    /*
+     * Make sure the file actually contains the requested chunk.
+     */
+    if (
+        data->startX != startX ||
+        data->startY != startY ||
+        data->startZ != startZ
+    ) {
+        free(data);
+        return false;
+    }
+
     out_chunk->startX = data->startX;
     out_chunk->startY = data->startY;
     out_chunk->startZ = data->startZ;
@@ -192,6 +260,7 @@ static bool chunk_load_bin(
     return true;
 }
 
+
 /* -------------------- World -------------------- */
 
 World world_create(void) {
@@ -199,9 +268,45 @@ World world_create(void) {
 
     world.chunks = list_create(sizeof(Chank));
 
-    ensure_cache_dir();
+    snprintf(
+        world.dir,
+        sizeof(world.dir),
+        "%s",
+        DEFAULT_CHUNK_CACHE_DIR
+    );
 
     return world;
+}
+
+
+/*
+ * Set the directory used by this world's chunk cache.
+ * Call this before starting the storage thread.
+ */
+bool world_set_directory(World *world, const char *directory) {
+    if (!world || !directory || !directory[0])
+        return false;
+
+    if (world->storage)
+        return false;
+
+    size_t length = strlen(directory);
+
+    if (length >= sizeof(world->dir))
+        return false;
+
+    char old_dir[WORLD_DIR_MAX];
+
+    memcpy(old_dir, world->dir, sizeof(old_dir));
+
+    memcpy(world->dir, directory, length + 1);
+
+    if (!ensure_cache_dir(world)) {
+        memcpy(world->dir, old_dir, sizeof(world->dir));
+        return false;
+    }
+
+    return true;
 }
 
 
@@ -228,7 +333,7 @@ bool world_has_chunk_at(
 
     for (size_t i = 0; i < world->chunks.count; i++) {
         const Chank *chunk =
-                list_get_locked(&world->chunks, i);
+            list_get_locked(&world->chunks, i);
 
         if (!chunk)
             continue;
@@ -248,14 +353,18 @@ bool world_has_chunk_at(
     return found;
 }
 
+
 Block *world_get_block_at_locked(
     World *world,
     int x,
     int y,
     int z
 ) {
+    if (!world)
+        return NULL;
+
     for (size_t i = 0; i < world->chunks.count; i++) {
-        Chank *chunk = (Chank *) list_get_locked(
+        Chank *chunk = (Chank *)list_get_locked(
             &world->chunks,
             i
         );
@@ -271,8 +380,9 @@ Block *world_get_block_at_locked(
             localX < 0 || localX >= CHANK_SIZE ||
             localY < 0 || localY >= CHANK_HIGHT ||
             localZ < 0 || localZ >= CHANK_SIZE
-        )
+        ) {
             continue;
+        }
 
         return &chunk->blocks[localX][localZ][localY];
     }
@@ -281,7 +391,13 @@ Block *world_get_block_at_locked(
 }
 
 
-bool world_set_block_at(World *world, int x, int y, int z, BlockType type) {
+bool world_set_block_at(
+    World *world,
+    int x,
+    int y,
+    int z,
+    BlockType type
+) {
     if (!world)
         return false;
 
@@ -306,6 +422,7 @@ bool world_set_block_at(World *world, int x, int y, int z, BlockType type) {
 
     return changed;
 }
+
 
 /* -------------------- Remove Distant Chunks -------------------- */
 
@@ -334,7 +451,7 @@ static void storage_remove_distant_chunks(
         }
 
         const Chank *chunk =
-                list_get_locked(&world->chunks, i);
+            list_get_locked(&world->chunks, i);
 
         if (!chunk) {
             list_read_unlock(&world->chunks);
@@ -346,8 +463,8 @@ static void storage_remove_distant_chunks(
         startY = chunk->startY;
         startZ = chunk->startZ;
 
-        int cx = floor_div_chunk((float) startX);
-        int cz = floor_div_chunk((float) startZ);
+        int cx = floor_div_chunk((float)startX);
+        int cz = floor_div_chunk((float)startZ);
 
         int dx = abs(cx - cam_cx);
         int dz = abs(cz - cam_cz);
@@ -357,9 +474,8 @@ static void storage_remove_distant_chunks(
         if (distant) {
             snapshot = malloc(sizeof(Chank));
 
-            if (snapshot) {
+            if (snapshot)
                 memcpy(snapshot, chunk, sizeof(Chank));
-            }
         }
 
         list_read_unlock(&world->chunks);
@@ -371,11 +487,9 @@ static void storage_remove_distant_chunks(
         }
 
         /*
-         * Disk I/O happens WITHOUT holding the list lock.
-         * The renderer can continue reading the list.
+         * Save the chunk to this world's directory.
          */
-
-        bool saved = chunk_save_bin(snapshot);
+        bool saved = chunk_save_bin(world, snapshot);
 
         free(snapshot);
 
@@ -385,16 +499,15 @@ static void storage_remove_distant_chunks(
         }
 
         /*
-         * Now remove the chunk from the shared list.
+         * Remove the chunk from memory after it was saved.
          */
-
         bool removed = false;
 
         list_write_lock(&world->chunks);
 
         for (size_t j = 0; j < world->chunks.count; j++) {
             const Chank *current =
-                    list_get_locked(&world->chunks, j);
+                list_get_locked(&world->chunks, j);
 
             if (!current)
                 continue;
@@ -443,7 +556,6 @@ static void storage_update_chunks(
     /*
      * First, remove distant chunks.
      */
-
     storage_remove_distant_chunks(
         world,
         cam_cx,
@@ -454,7 +566,6 @@ static void storage_update_chunks(
     /*
      * Then, load or generate missing chunks.
      */
-
     for (int dz = -render_radius; dz <= render_radius; dz++) {
         for (int dx = -render_radius; dx <= render_radius; dx++) {
             int startX = (cam_cx + dx) * CHANK_SIZE;
@@ -475,7 +586,12 @@ static void storage_update_chunks(
             if (!chunk)
                 continue;
 
+            /*
+             * Try this world's save directory first.
+             * If the chunk does not exist, generate it.
+             */
             if (!chunk_load_bin(
+                world,
                 chunk,
                 startX,
                 startY,
@@ -508,10 +624,6 @@ static void *storage_thread(void *arg) {
     while (1) {
         pthread_mutex_lock(&state->mutex);
 
-        /*
-         * Sleep until work is requested.
-         */
-
         while (!state->stop && !state->pending) {
             pthread_cond_wait(
                 &state->condition,
@@ -524,10 +636,6 @@ static void *storage_thread(void *arg) {
             break;
         }
 
-        /*
-         * Copy the request.
-         */
-
         float cam_x = state->cam_x;
         float cam_z = state->cam_z;
 
@@ -537,11 +645,6 @@ static void *storage_thread(void *arg) {
         state->busy = true;
 
         pthread_mutex_unlock(&state->mutex);
-
-        /*
-         * Do all expensive work outside the mutex
-         * and outside the list lock.
-         */
 
         storage_update_chunks(
             state->world,
@@ -602,11 +705,11 @@ bool world_storage_start(
     world->storage = state;
 
     if (pthread_create(
-            &state->thread,
-            NULL,
-            storage_thread,
-            state
-        ) != 0) {
+        &state->thread,
+        NULL,
+        storage_thread,
+        state
+    ) != 0) {
         world->storage = NULL;
 
         pthread_cond_destroy(&state->condition);
@@ -638,11 +741,6 @@ void world_storage_request_update(
     int cz = floor_div_chunk(cam_z);
 
     pthread_mutex_lock(&state->mutex);
-
-    /*
-     * No need to request another update if the camera
-     * is still inside the same chunk.
-     */
 
     if (
         state->has_request &&
@@ -699,12 +797,14 @@ void world_draw(const World *world) {
         return;
 
     Frustum frustum = frustum_from_gl();
+
     block_reset_drawn_faces();
 
     list_read_lock(&world->chunks);
 
     for (size_t i = 0; i < world->chunks.count; i++) {
-        const Chank *chunk = list_get_locked(&world->chunks, i);
+        const Chank *chunk =
+            list_get_locked(&world->chunks, i);
 
         if (!chunk)
             continue;
@@ -712,7 +812,14 @@ void world_draw(const World *world) {
         for (int x = 0; x < CHANK_SIZE; x++) {
             for (int z = 0; z < CHANK_SIZE; z++) {
                 for (int y = 0; y < CHANK_HIGHT; y++) {
-                    block_drew(world, chunk->blocks, x, y, z, &frustum);
+                    block_drew(
+                        world,
+                        chunk->blocks,
+                        x,
+                        y,
+                        z,
+                        &frustum
+                    );
                 }
             }
         }
@@ -721,9 +828,19 @@ void world_draw(const World *world) {
     list_read_unlock(&world->chunks);
 }
 
-bool world_has_block_at_locked(const World *world, int x, int y, int z) {
+
+bool world_has_block_at_locked(
+    const World *world,
+    int x,
+    int y,
+    int z
+) {
+    if (!world)
+        return false;
+
     for (size_t i = 0; i < world->chunks.count; i++) {
-        const Chank *chunk = list_get_locked(&world->chunks, i);
+        const Chank *chunk =
+            list_get_locked(&world->chunks, i);
 
         if (!chunk)
             continue;
@@ -732,16 +849,20 @@ bool world_has_block_at_locked(const World *world, int x, int y, int z) {
         int localY = y - chunk->startY;
         int localZ = z - chunk->startZ;
 
-        if (localX < 0 || localX >= CHANK_SIZE ||
+        if (
+            localX < 0 || localX >= CHANK_SIZE ||
             localZ < 0 || localZ >= CHANK_SIZE ||
-            localY < 0 || localY >= CHANK_HIGHT)
+            localY < 0 || localY >= CHANK_HIGHT
+        ) {
             continue;
+        }
 
         return chunk->blocks[localX][localZ][localY].size > 0.0f;
     }
 
     return false;
 }
+
 
 /* -------------------- Stop & Free -------------------- */
 
@@ -752,7 +873,6 @@ void world_free(World *world) {
     /*
      * Stop the storage thread first.
      */
-
     if (world->storage) {
         StorageState *state = world->storage;
 
@@ -775,18 +895,16 @@ void world_free(World *world) {
     }
 
     /*
-     * Save remaining chunks during shutdown.
+     * Save all remaining chunks into this world's directory.
      */
-
     list_read_lock(&world->chunks);
 
     for (size_t i = 0; i < world->chunks.count; i++) {
         const Chank *chunk =
-                list_get_locked(&world->chunks, i);
+            list_get_locked(&world->chunks, i);
 
-        if (chunk) {
-            chunk_save_bin(chunk);
-        }
+        if (chunk)
+            chunk_save_bin(world, chunk);
     }
 
     list_read_unlock(&world->chunks);
