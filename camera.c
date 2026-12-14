@@ -1,5 +1,16 @@
 #include "camera.h"
 #include <math.h>
+/* -------------------- Projection -------------------- */
+
+void camera_set_perspective(double fovy_deg, double aspect, double znear, double zfar)
+{
+    double top = znear * tan(fovy_deg * 0.5 * 3.14159265358979323846 / 180.0);
+    double right = top * aspect;
+
+    glFrustum(-right, right, -top, top, znear, zfar);
+}
+
+
 /* -------------------- Camera -------------------- */
 
 void camera_apply(const Camera *cam)

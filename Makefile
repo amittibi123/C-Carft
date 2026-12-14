@@ -1,26 +1,40 @@
 CC = cc
-CFLAGS = -D_XOPEN_SOURCE=700 -Wall -Wextra -g -MMD -MP -I. -Ientities -Iitems -Imodel -Iinventory $(shell sdl2-config --cflags)
-LDFLAGS = $(shell sdl2-config --libs) -lSDL2_image -lGL -lGLU -lm -pthread
+
+UNAME_S := $(shell uname -s)
+
+CFLAGS = -D_XOPEN_SOURCE=700 -Wall -Wextra -g -MMD -MP \
+         -I. -Ientities -Iitems -Imodel -Iinventory \
+         $(shell sdl2-config --cflags)
+
+LDFLAGS = $(shell sdl2-config --libs) -lSDL2_image -lm -pthread
+
+ifeq ($(UNAME_S),Darwin)
+    CFLAGS += -I/opt/homebrew/include -DGL_SILENCE_DEPRECATION
+    LDFLAGS += -framework OpenGL
+else
+    LDFLAGS += -lGL
+endif
 
 TARGET = game
 BUILD_DIR = build
+
 SRCS = \
-	block.c \
-	camera.c \
-	chank.c \
-	entities/entity.c \
-	entities/entityObject.c \
-	entities/player.c \
-	items/item.c \
-	items/itemObject.c \
-	items/blockItem.c \
-	items/itemEntity.c \
-	model/model.c \
-	inventory/inventory.c \
-	list.c \
-	main.c \
-	world.c \
-	textures.c
+    block.c \
+    camera.c \
+    chank.c \
+    entities/entity.c \
+    entities/entityObject.c \
+    entities/player.c \
+    items/item.c \
+    items/itemObject.c \
+    items/blockItem.c \
+    items/itemEntity.c \
+    model/model.c \
+    inventory/inventory.c \
+    list.c \
+    main.c \
+    world.c \
+    textures.c
 
 OBJS = $(SRCS:%.c=$(BUILD_DIR)/%.o)
 DEPS = $(OBJS:.o=.d)

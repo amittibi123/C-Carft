@@ -1,6 +1,5 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_opengl.h>
-#include <GL/glu.h>
 
 #include <stdbool.h>
 #include <stdlib.h>
@@ -121,6 +120,9 @@ int main(void)
         return 1;
     }
 
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+
     SDL_Window *win = SDL_CreateWindow(
         "3D Camera + Chanks",
         SDL_WINDOWPOS_CENTERED,
@@ -192,7 +194,7 @@ int main(void)
 
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    gluPerspective(
+    camera_set_perspective(
         60.0,
         (double)drawableWidth / (double)drawableHeight,
         0.1,
@@ -305,7 +307,7 @@ int main(void)
 
                 glMatrixMode(GL_PROJECTION);
                 glLoadIdentity();
-                gluPerspective(
+                camera_set_perspective(
                     60.0,
                     (double)drawableWidth / (double)drawableHeight,
                     0.1,

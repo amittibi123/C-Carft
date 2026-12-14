@@ -5,13 +5,16 @@
 
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_opengl.h>
-#include <GL/glu.h>
 
 typedef struct {
     float x, y, z;
     float yaw;
     float pitch;
 } Camera;
+
+/* Replacement for gluPerspective (avoids the GLU dependency, which on macOS
+   can resolve to a different OpenGL implementation than the active context). */
+void camera_set_perspective(double fovy_deg, double aspect, double znear, double zfar);
 
 void camera_apply(const Camera *cam);
 
