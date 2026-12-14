@@ -262,6 +262,8 @@ void inventory_draw(
     if (!inventory || !itemObject)
         return;
 
+    const float brightes = 0.3f;
+
     /*
      * The 3D world/model renderers change OpenGL state. Save the complete
      * fixed-function state so the UI is independent of whichever state the
@@ -289,6 +291,10 @@ void inventory_draw(
     glPushMatrix();
     glLoadIdentity();
 
+    int barX, barY;
+    hotbar_geometry(screenWidth, screenHeight, &barX, &barY);
+    int barWidth = INVENTORY_BAR_SIZE * SLOT_SIZE + (INVENTORY_BAR_SIZE - 1) * SLOT_GAP;
+
     if (isOpen) {
         int gridX, gridY;
         storage_geometry(screenWidth, screenHeight, &gridX, &gridY);
@@ -297,7 +303,7 @@ void inventory_draw(
         draw_rect(
             (float)(gridX - 18), (float)(gridY - 36),
             (float)panelWidth, (float)panelHeight,
-            0.055f, 0.065f, 0.08f, 0.94f
+            0.055f + brightes, 0.065f + brightes, 0.08f + brightes, 0.94f
         );
 
         for (int i = 0; i < INVENTORY_STORAGE_SIZE; i++) {
@@ -305,16 +311,14 @@ void inventory_draw(
             int row = i / GRID_COLUMNS;
             int x = gridX + column * (SLOT_SIZE + SLOT_GAP);
             int y = gridY + row * (SLOT_SIZE + SLOT_GAP);
-            draw_rect((float)x, (float)y, SLOT_SIZE, SLOT_SIZE, 0.20f, 0.22f, 0.25f, 1.0f);
-            draw_rect((float)x + 2, (float)y + 2, SLOT_SIZE - 4, SLOT_SIZE - 4, 0.10f, 0.11f, 0.13f, 1.0f);
+            draw_rect((float)x, (float)y, SLOT_SIZE, SLOT_SIZE, 0.20f + brightes, 0.22f + brightes, 0.25f + brightes, 1.0f);
+            draw_rect((float)x + 2, (float)y + 2, SLOT_SIZE - 4, SLOT_SIZE - 4, 0.10f + brightes, 0.11f + brightes, 0.13f + brightes, 1.0f);
             draw_stack(itemObject, &inventory->slots[i], x, y);
         }
+
     }
 
-    int barX, barY;
-    hotbar_geometry(screenWidth, screenHeight, &barX, &barY);
-    int barWidth = INVENTORY_BAR_SIZE * SLOT_SIZE + (INVENTORY_BAR_SIZE - 1) * SLOT_GAP;
-    draw_rect((float)(barX - 10), (float)(barY - 10), (float)(barWidth + 20), (float)(SLOT_SIZE + 20), 0.04f, 0.045f, 0.055f, 0.78f);
+    draw_rect((float)(barX - 10), (float)(barY - 10), (float)(barWidth + 20), (float)(SLOT_SIZE + 20), 0.04f + brightes, 0.045f + brightes, 0.055f + brightes, 0.78f);
 
     for (int i = 0; i < INVENTORY_BAR_SIZE; i++) {
         int x = barX + i * (SLOT_SIZE + SLOT_GAP);
@@ -324,7 +328,7 @@ void inventory_draw(
             selected ? 0.78f : 0.27f,
             selected ? 0.25f : 0.30f,
             1.0f);
-        draw_rect((float)x + 3, (float)barY + 3, SLOT_SIZE - 6, SLOT_SIZE - 6, 0.10f, 0.11f, 0.13f, 1.0f);
+        draw_rect((float)x + 3, (float)barY + 3, SLOT_SIZE - 6, SLOT_SIZE - 6, 0.10f + brightes, 0.11f + brightes, 0.13f + brightes, 1.0f);
         draw_stack(itemObject, &inventory->bar[i], x, barY);
     }
 

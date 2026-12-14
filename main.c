@@ -251,9 +251,9 @@ int main(void)
     /* -------------------- Camera -------------------- */
 
     Camera cam = {
-        .x = 4.0f,
-        .y = 10.0f,
-        .z = 12.0f,
+        .x = saveMeta.playerX,
+        .y = saveMeta.playerY,
+        .z = saveMeta.playerZ,
         .yaw = 0.0f,
         .pitch = -25.0f
     };
@@ -263,7 +263,7 @@ int main(void)
     EntityObject entityObject;
     entity_object_init(&entityObject);
 
-    Player player = player_create(4.0f, 60.0f, 12.0f, &cam);
+    Player player = player_create(saveMeta.playerX, saveMeta.playerY, saveMeta.playerZ, &cam);
     init_player(&entityObject);
     init_item_entity(&entityObject);
 
