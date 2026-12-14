@@ -476,6 +476,9 @@ int main(void)
 
         block_textures_bind();
         block_draw_begin();
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        glDepthMask(GL_TRUE);
         world_draw(&world);
         block_draw_end();
         block_textures_unbind();
