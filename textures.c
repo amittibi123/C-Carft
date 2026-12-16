@@ -1,4 +1,5 @@
 #include "textures.h"
+#include "block.h"
 
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
@@ -15,8 +16,14 @@
 
 #define ATLAS_PATH "textures/atlas.png"
 
-#define ATLAS_WIDTH 64
-#define ATLAS_HEIGHT 16
+#define ATLAS_WIDTH 1024
+#define ATLAS_HEIGHT 1024
+
+#define TILE_SIZE 64
+#define TILES_PER_ROW 16
+
+/* Set to 1 if the inventory icons appear upside down. */
+#define ICON_FLIP_Y 0
 
 
 /* -------------------- Texture -------------------- */
@@ -298,6 +305,95 @@ bool block_textures_init(void)
 }
 
 
+/* -------------------- Item Icons -------------------- */
+
+bool block_textures_create_icons(
+    GLuint icons[],
+    float colors[][3],
+    int count
+)
+{
+    unsigned char *atlas = NULL;
+
+    if (!icons || !colors || !load_atlas_pixels(&atlas))
+        return false;
+
+    static unsigned char icon[TILE_SIZE * TILE_SIZE * 4];
+
+    GLint old_alignment = 4;
+    GLint old_texture = 0;
+
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &old_alignment);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &old_texture);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+
+    for (int i = 1; i < count && i < BLOCK_TYPE_COUNT; i++) {
+
+        int tile = 0;
+        float tint[3];
+
+        block_get_icon_info((BlockType)i, &tile, tint);
+
+        int left = (tile % TILES_PER_ROW) * TILE_SIZE;
+        int top = (tile / TILES_PER_ROW) * TILE_SIZE;
+
+        float sum[3] = {0.0f, 0.0f, 0.0f};
+        int solid = 0;
+
+        for (int y = 0; y < TILE_SIZE; y++) {
+
+            int image_y = top + (ICON_FLIP_Y ? TILE_SIZE - 1 - y : y);
+
+            /* The loaded atlas is stored bottom row first. */
+            const unsigned char *source =
+                atlas +
+                ((ATLAS_HEIGHT - 1 - image_y) * ATLAS_WIDTH + left) * 4;
+
+            for (int x = 0; x < TILE_SIZE; x++) {
+
+                unsigned char *pixel = &icon[(y * TILE_SIZE + x) * 4];
+
+                for (int c = 0; c < 3; c++)
+                    pixel[c] = (unsigned char)(source[x * 4 + c] * tint[c]);
+
+                pixel[3] = source[x * 4 + 3];
+
+                if (pixel[3] > 127) {
+                    for (int c = 0; c < 3; c++)
+                        sum[c] += pixel[c] / 255.0f;
+                    solid++;
+                }
+            }
+        }
+
+        for (int c = 0; c < 3; c++)
+            colors[i][c] = solid ? sum[c] / solid : 1.0f;
+
+        glGenTextures(1, &icons[i]);
+        glBindTexture(GL_TEXTURE_2D, icons[i]);
+
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        glTexImage2D(
+            GL_TEXTURE_2D, 0, GL_RGBA,
+            TILE_SIZE, TILE_SIZE, 0,
+            GL_RGBA, GL_UNSIGNED_BYTE,
+            icon
+        );
+    }
+
+    glBindTexture(GL_TEXTURE_2D, (GLuint)old_texture);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, old_alignment);
+
+    free(atlas);
+
+    return true;
+}
+
+
 /* -------------------- Bind -------------------- */
 
 void block_textures_bind(void)
@@ -306,6 +402,10 @@ void block_textures_bind(void)
         return;
 
     glEnable(GL_TEXTURE_2D);
+
+    /* Skip transparent pixels (leaves, glass, plants). */
+    glEnable(GL_ALPHA_TEST);
+    glAlphaFunc(GL_GREATER, 0.5f);
 
     glBindTexture(
         GL_TEXTURE_2D,
@@ -323,6 +423,7 @@ void block_textures_unbind(void)
         0
     );
 
+    glDisable(GL_ALPHA_TEST);
     glDisable(GL_TEXTURE_2D);
 }
 

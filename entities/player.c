@@ -15,7 +15,7 @@
 #define PLAYER_DEPTH  0.8f
 
 #define PLAYER_SPEED  6.0f
-#define PLAYER_JUMP   5.0f
+#define PLAYER_JUMP   8.0f
 
 #define CAMERA_EYE_HEIGHT 0.6f
 

@@ -41,7 +41,9 @@ bool block_item_use(const Item *item, Player *player, World *world)
     int y = hit->previous_y;
     int z = hit->previous_z;
 
-    if (block_intersects_player(player, x, y, z))
+    /* Plants, water and lava may be placed where the player stands. */
+    if (block_type_is_collidable(blockItem->blockType) &&
+        block_intersects_player(player, x, y, z))
         return false;
 
     return world_set_block_at(world, x, y, z, blockItem->blockType);

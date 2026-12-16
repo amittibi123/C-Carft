@@ -1,25 +1,18 @@
 #include "itemObject.h"
 
 #include "blockItem.h"
+#include "../textures.h"
 
 #include <string.h>
 #include <stdio.h>
 
-static const char *item_icon_paths[ITEM_TYPE_AMOUNT] = {
-    NULL, /* NONE */
-    NULL, /* GRASS BLOCK: add image path when assets are selected */
-    NULL, /* DIRT BLOCK */
-    NULL, /* STONE BLOCK */
-    NULL  /* SAND BLOCK */
-};
+_Static_assert(
+    (int)ITEM_TYPE_AMOUNT == (int)BLOCK_TYPE_COUNT,
+    "ItemType and BlockType must stay in the same order"
+);
 
-static const char *item_model_paths[ITEM_TYPE_AMOUNT] = {
-    NULL,
-    NULL, /* GRASS BLOCK model texture */
-    NULL, /* DIRT BLOCK model texture */
-    NULL, /* STONE BLOCK model texture */
-    NULL  /* SAND BLOCK model texture */
-};
+/* Average color of each icon, filled by item_object_init. */
+static float item_colors[ITEM_TYPE_AMOUNT][3];
 
 bool item_object_register(
     ItemObject *object,
@@ -44,25 +37,20 @@ bool item_object_init(ItemObject *object)
 
     memset(object, 0, sizeof(*object));
 
-    const BlockType blockTypes[ITEM_TYPE_AMOUNT] = {
-        BLOCK_AIR,
-        BLOCK_GRASS,
-        BLOCK_DIRT,
-        BLOCK_STONE,
-        BLOCK_SAND
-    };
+    if (!block_textures_create_icons(
+        object->inventoryTextures,
+        item_colors,
+        ITEM_TYPE_AMOUNT
+    )) {
+        fprintf(stderr, "Item icons unavailable, using white.\n");
 
-    const float colors[ITEM_TYPE_AMOUNT][3] = {
-        {0.0f, 0.0f, 0.0f},
-        {0.30f, 0.68f, 0.20f},
-        {0.48f, 0.29f, 0.15f},
-        {0.55f, 0.57f, 0.60f},
-        {0.83f, 0.75f, 0.48f}
-    };
+        for (int i = 1; i < ITEM_TYPE_AMOUNT; i++)
+            item_colors[i][0] = item_colors[i][1] = item_colors[i][2] = 1.0f;
+    }
 
     for (int i = 1; i < ITEM_TYPE_AMOUNT; i++) {
         object->blockItems[i].item.type = (ItemType)i;
-        object->blockItems[i].blockType = blockTypes[i];
+        object->blockItems[i].blockType = (BlockType)i;
 
         if (!item_object_register(
             object,
@@ -78,22 +66,16 @@ bool item_object_init(ItemObject *object)
             .scaleX = 0.45f,
             .scaleY = 0.45f,
             .scaleZ = 0.45f,
-            .red = colors[i][0],
-            .green = colors[i][1],
-            .blue = colors[i][2],
+            .red = item_colors[i][0],
+            .green = item_colors[i][1],
+            .blue = item_colors[i][2],
             .alpha = 1.0f,
-            .texturePath = item_model_paths[i]
+            .texturePath = NULL
         };
 
         if (!model_create(&object->models[i], &modelBlock, 1)) {
             item_object_free(object);
             return false;
-        }
-
-        if (item_icon_paths[i]) {
-            object->inventoryTextures[i] = model_texture_load(item_icon_paths[i]);
-            if (object->inventoryTextures[i] == 0)
-                fprintf(stderr, "Using fallback color for item icon '%s'.\n", item_icon_paths[i]);
         }
     }
 
@@ -134,27 +116,18 @@ void item_object_attack(ItemObject *object, ItemType type, struct Player *player
 
 ItemType item_object_item_from_block(BlockType blockType)
 {
-    switch (blockType) {
-        case BLOCK_GRASS: return ITEM_TYPE_GRASS_BLOCK;
-        case BLOCK_DIRT: return ITEM_TYPE_DIRT_BLOCK;
-        case BLOCK_STONE: return ITEM_TYPE_STONE_BLOCK;
-        case BLOCK_SAND: return ITEM_TYPE_SAND_BLOCK;
-        case BLOCK_AIR:
-        default: return ITEM_TYPE_NONE;
-    }
+    if (blockType <= BLOCK_AIR || blockType >= BLOCK_TYPE_COUNT)
+        return ITEM_TYPE_NONE;
+
+    return (ItemType)blockType;
 }
 
 BlockType item_object_block_from_item(ItemType itemType)
 {
-    switch (itemType) {
-        case ITEM_TYPE_GRASS_BLOCK: return BLOCK_GRASS;
-        case ITEM_TYPE_DIRT_BLOCK: return BLOCK_DIRT;
-        case ITEM_TYPE_STONE_BLOCK: return BLOCK_STONE;
-        case ITEM_TYPE_SAND_BLOCK: return BLOCK_SAND;
-        case ITEM_TYPE_NONE:
-        case ITEM_TYPE_AMOUNT:
-        default: return BLOCK_AIR;
-    }
+    if (itemType <= ITEM_TYPE_NONE || itemType >= ITEM_TYPE_AMOUNT)
+        return BLOCK_AIR;
+
+    return (BlockType)itemType;
 }
 
 const Model *item_object_get_model(const ItemObject *object, ItemType type)
@@ -173,14 +146,6 @@ GLuint item_object_get_icon(const ItemObject *object, ItemType type)
 
 void item_object_get_icon_color(ItemType type, float *red, float *green, float *blue)
 {
-    static const float colors[ITEM_TYPE_AMOUNT][3] = {
-        {0.0f, 0.0f, 0.0f},
-        {0.30f, 0.68f, 0.20f},
-        {0.48f, 0.29f, 0.15f},
-        {0.55f, 0.57f, 0.60f},
-        {0.83f, 0.75f, 0.48f}
-    };
-
     if (type <= ITEM_TYPE_NONE || type >= ITEM_TYPE_AMOUNT) {
         if (red) *red = 1.0f;
         if (green) *green = 1.0f;
@@ -188,7 +153,7 @@ void item_object_get_icon_color(ItemType type, float *red, float *green, float *
         return;
     }
 
-    if (red) *red = colors[type][0];
-    if (green) *green = colors[type][1];
-    if (blue) *blue = colors[type][2];
+    if (red) *red = item_colors[type][0];
+    if (green) *green = item_colors[type][1];
+    if (blue) *blue = item_colors[type][2];
 }

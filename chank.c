@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <math.h>
 
+#include "structures.h"
+
 
 /* -------------------- Hash -------------------- */
 
@@ -18,6 +20,17 @@ static float hash2D(int x, int y, int seed)
         / (float)0x7fffffff;
 }
 
+static unsigned int structure_hash(int x, int z, int seed)
+{
+    unsigned int h = (unsigned int)seed;
+
+    h ^= (unsigned int)x * 374761393u;
+    h ^= (unsigned int)z * 668265263u;
+
+    h = (h ^ (h >> 13)) * 1274126177u;
+
+    return h ^ (h >> 16);
+}
 
 /* -------------------- Noise Utilities -------------------- */
 
@@ -147,6 +160,23 @@ Chank chank_gen(
                     block_size,
                     type
                 );
+
+                unsigned int hash = structure_hash(wx, wz, seed);
+
+                if (hash % 30 == 0 &&
+                    x >= 2 && x < CHANK_SIZE - 2 &&
+                    z >= 2 && z < CHANK_SIZE - 2 &&
+                    surface_y + 10 < CHANK_HIGHT) {
+
+                    structure_generate(
+                        &c,
+                        STRUCTURE_TREE,
+                        x,
+                        surface_y + 1,
+                        z,
+                        hash
+                    );
+                    }
             }
         }
     }

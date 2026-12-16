@@ -1,6 +1,7 @@
 #include "itemEntity.h"
 
 #include "itemObject.h"
+#include "block.h"
 #include "../world.h"
 
 #include <SDL2/SDL_opengl.h>
@@ -55,12 +56,15 @@ void item_entity_update(void *ptr, const World *world, float dt)
 void item_entity_draw(const void *ptr)
 {
     const ItemEntity *itemEntity = ptr;
-    if (!itemEntity || !itemEntity->entity.isActive || !itemEntity->model)
+    if (!itemEntity || !itemEntity->entity.isActive)
         return;
 
     glPushMatrix();
     glTranslatef(itemEntity->entity.x, itemEntity->entity.y, itemEntity->entity.z);
     glRotatef(itemEntity->rotationY, 0.0f, 1.0f, 0.0f);
-    model_draw(itemEntity->model);
+    block_draw_item(
+        item_object_block_from_item(itemEntity->itemType),
+        0.35f
+    );
     glPopMatrix();
 }

@@ -6,7 +6,7 @@
 #include <math.h>
 #include <stdbool.h>
 
-#define DEFAULT_GRAVITY 9.81f
+#define DEFAULT_GRAVITY 19.0f
 
 #define COLLISION_EPSILON 0.0001f
 #define MAX_MOVE_STEP 0.2f

@@ -1,6 +1,7 @@
 #ifndef BLOCK_H
 #define BLOCK_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "config.h"
@@ -11,12 +12,132 @@ typedef struct World World;
 
 /* -------------------- Block Types -------------------- */
 
+/* Append new types just before BLOCK_TYPE_COUNT so old values stay stable. */
 typedef enum {
     BLOCK_AIR = 0,
     BLOCK_GRASS,
     BLOCK_DIRT,
     BLOCK_STONE,
-    BLOCK_SAND
+    BLOCK_SAND,
+    BLOCK_COBBLESTONE,
+    BLOCK_GRAVEL,
+    BLOCK_LIGHT_STONE,
+    BLOCK_STONE_BRICKS,
+    BLOCK_BRICKS,
+    BLOCK_BRICKS_SOOTY,
+    BLOCK_BRICKS_DARK,
+    BLOCK_RED_ROCK,
+    BLOCK_LIMESTONE,
+    BLOCK_MARBLE,
+    BLOCK_SANDSTONE,
+    BLOCK_SANDSTONE_PALE,
+    BLOCK_CRACKED_SAND,
+    BLOCK_SNOW,
+    BLOCK_ICE,
+    BLOCK_FROST,
+    BLOCK_OBSIDIAN,
+    BLOCK_BLACKSTONE,
+    BLOCK_MAGMA,
+    BLOCK_GREEN_MARBLE,
+    BLOCK_SPONGE,
+    BLOCK_SNOWY_GRASS,
+    BLOCK_GRAVESTONE,
+    BLOCK_GREEN_ORE,
+    BLOCK_IRON_ORE,
+    BLOCK_COAL_ORE,
+    BLOCK_COPPER_ORE,
+    BLOCK_SILVER_ORE,
+    BLOCK_BLUE_ORE,
+    BLOCK_WATER,
+    BLOCK_LAVA,
+    BLOCK_LOG,
+    BLOCK_DARK_LOG,
+    BLOCK_SPECKLED_LOG,
+    BLOCK_BIRCH_LOG,
+    BLOCK_PLANKS,
+    BLOCK_PALE_PLANKS,
+    BLOCK_WOOD_PANEL,
+    BLOCK_DARK_WOOD,
+    BLOCK_LATTICE,
+    BLOCK_CRATE,
+    BLOCK_CHEST,
+    BLOCK_CABINET,
+    BLOCK_BARREL,
+    BLOCK_WHITE_BLOCK,
+    BLOCK_WHITE_TILES,
+    BLOCK_GLOW,
+    BLOCK_STEEL,
+    BLOCK_COPPER,
+    BLOCK_METAL_TILES,
+    BLOCK_BRONZE_TILES,
+    BLOCK_METAL_PLATE,
+    BLOCK_GRILLE,
+    BLOCK_HAZARD,
+    BLOCK_CACTUS,
+    BLOCK_PUMPKIN,
+    BLOCK_LANTERN_PUMPKIN,
+    BLOCK_CAMERA,
+    BLOCK_STEREO,
+    BLOCK_DISPLAY,
+    BLOCK_CLOCK,
+    BLOCK_PHONE,
+    BLOCK_SPEAKER,
+    BLOCK_LAMP_OFF,
+    BLOCK_LAMP_ON,
+    BLOCK_LAMP_PANEL,
+    BLOCK_WIRE_ONE,
+    BLOCK_WIRE_TWO,
+    BLOCK_GATE_AND,
+    BLOCK_GATE_OR,
+    BLOCK_GATE_NOT,
+    BLOCK_GATE_XOR,
+    BLOCK_FLIPFLOP_D,
+    BLOCK_FLIPFLOP_SR,
+    BLOCK_DAC,
+    BLOCK_ADC,
+    BLOCK_RANDOM,
+    BLOCK_COUNTER,
+    BLOCK_SENSOR,
+    BLOCK_BUTTON_METAL,
+    BLOCK_BUTTON_WOOD,
+    BLOCK_BUTTON_STONE,
+    BLOCK_SLOT,
+    BLOCK_SOCKET,
+    BLOCK_PIN,
+    BLOCK_INDICATOR,
+    BLOCK_SWITCH,
+    BLOCK_LEAVES,
+    BLOCK_PINE_LEAVES,
+    BLOCK_BUSHY_LEAVES,
+    BLOCK_GLASS,
+    BLOCK_IRON_BARS,
+    BLOCK_VERTICAL_BARS,
+    BLOCK_SPROUT,
+    BLOCK_RED_FLOWER,
+    BLOCK_PURPLE_FLOWER,
+    BLOCK_BELL_FLOWER,
+    BLOCK_VINE,
+    BLOCK_BUD,
+    BLOCK_WHITE_FLOWER,
+    BLOCK_DRY_BUSH,
+    BLOCK_SAPLING,
+    BLOCK_DEAD_BUSH,
+    BLOCK_BIRCH_SAPLING,
+    BLOCK_PINE_SAPLING,
+    BLOCK_WHEAT_0,
+    BLOCK_WHEAT_1,
+    BLOCK_WHEAT_2,
+    BLOCK_WHEAT_3,
+    BLOCK_WHEAT_4,
+    BLOCK_WHEAT_5,
+    BLOCK_WHEAT_6,
+    BLOCK_WHEAT_7,
+    BLOCK_CURL_CROP_0,
+    BLOCK_CURL_CROP_1,
+    BLOCK_CURL_CROP_2,
+    BLOCK_CURL_CROP_3,
+
+    BLOCK_TYPE_COUNT
 } BlockType;
 
 
@@ -74,6 +195,24 @@ Block block_create_typed(
     float size,
     BlockType type
 );
+
+
+/* -------------------- Type Queries -------------------- */
+
+/* False for air, water, lava and plants. Use this for player collision. */
+bool block_type_is_collidable(BlockType type);
+
+/* Readable name, e.g. "STONE_BRICKS". */
+const char *block_type_name(BlockType type);
+
+
+/* -------------------- Item Rendering -------------------- */
+
+/* Atlas tile and color tint used for the inventory icon. */
+void block_get_icon_info(BlockType type, int *tile, float tint[3]);
+
+/* Textured block centered on the origin, for dropped items. */
+void block_draw_item(BlockType type, float size);
 
 
 /* -------------------- Rendering -------------------- */
