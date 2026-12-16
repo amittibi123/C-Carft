@@ -44,11 +44,31 @@ void init_item_entity(EntityObject *entityObject)
 void item_entity_update(void *ptr, const World *world, float dt)
 {
     ItemEntity *itemEntity = ptr;
+
     if (!itemEntity || !itemEntity->entity.isActive)
         return;
 
-    entity_update(&itemEntity->entity, world, dt);
+    Entity *entity = &itemEntity->entity;
+
+    if (entity->isGrounded) {
+        Block *block = world_get_block_at_locked(
+            world,
+            entity->x,
+            entity->y+1,
+            entity->z
+        );
+
+        if (block && block->type != BLOCK_AIR) {
+            entity->isGrounded = false;
+        
+            entity->yVelocity = 9.0f;
+        }
+    }
+
+    entity_update(entity, world, dt);
+
     itemEntity->rotationY += 90.0f * dt;
+
     if (itemEntity->rotationY >= 360.0f)
         itemEntity->rotationY -= 360.0f;
 }

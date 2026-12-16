@@ -5,6 +5,7 @@
 #include "../entities/entity.h"
 #include "../entities/entityObject.h"
 #include "../model/model.h"
+#include "block.h"
 
 #include <stdbool.h>
 
