@@ -163,7 +163,7 @@ Chank chank_gen(
 
                 unsigned int hash = structure_hash(wx, wz, seed);
 
-                if (hash % 30 == 0 &&
+                if (hash % 40 == 0 &&
                     x >= 2 && x < CHANK_SIZE - 2 &&
                     z >= 2 && z < CHANK_SIZE - 2 &&
                     surface_y + 10 < CHANK_HIGHT) {

@@ -481,3 +481,160 @@ bool menu_run(SDL_Window *window, int width, int height,
     SDL_ShowCursor(SDL_ENABLE);
     return chosen;
 }
+
+bool pase_manu_run(SDL_Window *window, int width, int height)
+{
+    if (!window)
+        return false;
+
+    SDL_ShowCursor(SDL_ENABLE);
+
+    bool running = true;
+    bool resume = false;
+    int selected = 0;
+
+    const char *labels[] = {
+        "RESUME",
+        "QUIT"
+    };
+    /* שמירת מצב OpenGL של המשחק */
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    while (running) {
+        SDL_GetWindowSize(window, &width, &height);
+
+        if (width < 320) width = 320;
+        if (height < 240) height = 240;
+
+        int mx, my;
+        SDL_GetMouseState(&mx, &my);
+
+        SDL_Event event;
+
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_QUIT) {
+                running = false;
+                resume = false;
+                break;
+            }
+
+            if (event.type == SDL_KEYDOWN) {
+                SDL_Keycode key = event.key.keysym.sym;
+
+                if (key == SDLK_ESCAPE) {
+                    running = false;
+                    resume = true;
+                }
+
+                if (key == SDLK_UP || key == SDLK_DOWN)
+                    selected = 1 - selected;
+
+                if (key == SDLK_RETURN || key == SDLK_KP_ENTER) {
+                    if (selected == 0) {
+                        resume = true;
+                    } else {
+                        resume = false;
+                    }
+
+                    running = false;
+                }
+            }
+
+            if (event.type == SDL_MOUSEBUTTONDOWN &&
+                event.button.button == SDL_BUTTON_LEFT) {
+
+                mx = event.button.x;
+                my = event.button.y;
+
+                float center = (float)width * 0.5f;
+                float first_y = (float)height * 0.5f - 10.0f;
+
+                for (int i = 0; i < 2; ++i) {
+                    if (inside(center - BUTTON_W * 0.5f,
+                               first_y + (float)i * 76.0f,
+                               BUTTON_W, BUTTON_H, mx, my)) {
+
+                        selected = i;
+                        resume = (i == 0);
+                        running = false;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (!running)
+            break;
+
+        int dw, dh;
+        SDL_GL_GetDrawableSize(window, &dw, &dh);
+        glViewport(0, 0, dw, dh);
+
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        glOrtho(0.0, (double)width,
+                (double)height, 0.0, -1.0, 1.0);
+
+        glMatrixMode(GL_MODELVIEW);
+        glLoadIdentity();
+
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_TEXTURE_2D);
+        glDisable(GL_LIGHTING);
+
+        draw_background(width, height);
+
+        float center = (float)width * 0.5f;
+        float first_y = (float)height * 0.5f - 10.0f;
+
+        draw_centered_text(center, 70.0f, 7.0f, "PAUSED");
+
+        for (int i = 0; i < 2; ++i) {
+            float y = first_y + (float)i * 76.0f;
+
+            bool hover = draw_button(
+                center, y, labels[i], mx, my
+            );
+
+            if (hover)
+                selected = i;
+
+            if (selected == i) {
+                draw_rect(
+                    center - BUTTON_W * 0.5f - 7.0f,
+                    y + 25.0f,
+                    3.0f, 10.0f,
+                    0.35f, 0.78f, 1.0f
+                );
+            }
+        }
+
+        draw_centered_text(
+            center, (float)height - 42.0f,
+            1.5f, "UP / DOWN TO SELECT   ENTER TO CONFIRM"
+        );
+
+        SDL_GL_SwapWindow(window);
+        SDL_Delay(16);
+    }
+
+    SDL_ShowCursor(SDL_DISABLE);
+    /* שחזור מצב OpenGL של המשחק */
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+
+    glMatrixMode(GL_MODELVIEW);
+    glPopMatrix();
+
+    glPopAttrib();
+
+    SDL_ShowCursor(SDL_DISABLE);
+
+    return resume;
+    return resume;
+}
