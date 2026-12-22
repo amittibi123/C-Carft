@@ -24,7 +24,6 @@ typedef struct Player {
     float jumpForce;
 
     bool isMoving;
-    bool jumpWasPressed;
     bool controlsEnabled;
 
     RaycastHit raycast;

@@ -15,7 +15,7 @@
 #define PLAYER_DEPTH  0.8f
 
 #define PLAYER_SPEED  6.0f
-#define PLAYER_JUMP   8.0f
+#define PLAYER_JUMP   8.4f
 
 #define CAMERA_EYE_HEIGHT 0.6f
 
@@ -58,7 +58,6 @@ Player player_create(
         .jumpForce = PLAYER_JUMP,
 
         .isMoving = false,
-        .jumpWasPressed = false,
         .controlsEnabled = true
     };
 
@@ -327,11 +326,9 @@ void player_update(
 
     bool jumpPressed = player->controlsEnabled && keys[SDL_SCANCODE_SPACE];
 
-    if (jumpPressed && !player->jumpWasPressed) {
+    if (jumpPressed) {
         player_jump(player);
     }
-
-    player->jumpWasPressed = jumpPressed;
 
     /*
      * Update physics and collisions.
@@ -361,7 +358,6 @@ void player_set_controls_enabled(Player *player, bool enabled)
         player->entity.xVelocity = 0.0f;
         player->entity.zVelocity = 0.0f;
         player->isMoving = false;
-        player->jumpWasPressed = false;
     }
 }
 
