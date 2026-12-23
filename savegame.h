@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include "inventory.h"
 
 #define SAVES_DIR "saves"
 #define SAVE_NAME_MAX 24
@@ -19,6 +20,10 @@ typedef struct {
     float playerX;
     float playerY;
     float playerZ;
+    bool hasInventory;
+    Inventory inventory;
+    ItemStack bar[INVENTORY_BAR_SIZE];
+    ItemStack slots[INVENTORY_STORAGE_SIZE];
 } SaveMeta;
 
 typedef enum {

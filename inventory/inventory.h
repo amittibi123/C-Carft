@@ -24,7 +24,7 @@ typedef struct {
     int selectedSlot;
 } Inventory;
 
-void inventory_init(Inventory *inventory);
+void inventory_init(Inventory *inventory, bool isFirstTime);
 ItemType inventory_get_selected_item(const Inventory *inventory);
 void inventory_select_hotbar(Inventory *inventory, int slot);
 void inventory_scroll_hotbar(Inventory *inventory, int direction);

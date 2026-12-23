@@ -262,12 +262,15 @@ static bool session_init(GameState *gs)
     }
     gs->listReady = true;
 
-    inventory_init(&gs->inventory);
+    inventory_init(&gs->inventory, gs->saveMeta.hasInventory);
 
-    /* Starting tools, for testing */
-    inventory_add_item(&gs->inventory, ITEM_TYPE_PICKAXE, 1);
-    inventory_add_item(&gs->inventory, ITEM_TYPE_AXE, 1);
-    inventory_add_item(&gs->inventory, ITEM_TYPE_SHOVEL, 1);
+    if (gs->saveMeta.hasInventory) {
+        gs->inventory = gs->saveMeta.inventory;   // מעתיק גם את המערכים
+    } else {
+        inventory_add_item(&gs->inventory, ITEM_TYPE_PICKAXE, 1);
+        inventory_add_item(&gs->inventory, ITEM_TYPE_AXE, 1);
+        inventory_add_item(&gs->inventory, ITEM_TYPE_SHOVEL, 1);
+    }
 
     /* -------- Storage thread -------- */
 
@@ -311,6 +314,10 @@ static void session_save(GameState *gs)
     gs->saveMeta.playerX = gs->player.entity.x;
     gs->saveMeta.playerY = gs->player.entity.y;
     gs->saveMeta.playerZ = gs->player.entity.z;
+
+    inventory_return_cursor(&gs->inventory);
+    gs->saveMeta.inventory = gs->inventory;
+    gs->saveMeta.hasInventory = true;
 
     if (!save_write_meta(gs->saveName, &gs->saveMeta))
         fprintf(stderr, "Failed to save world metadata.\n");

@@ -33,9 +33,9 @@ static bool stack_is_empty(const ItemStack *stack)
     return !stack || stack->amount == 0 || stack->type == ITEM_TYPE_NONE;
 }
 
-void inventory_init(Inventory *inventory)
+void inventory_init(Inventory *inventory, bool isFirstTime)
 {
-    if (!inventory)
+    if (!inventory || !isFirstTime)
         return;
 
     for (int i = 0; i < INVENTORY_BAR_SIZE; i++)
