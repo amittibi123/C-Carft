@@ -8,6 +8,13 @@
 #define SLOT_GAP 6
 #define GRID_COLUMNS 10
 #define GRID_ROWS 3
+#define DIGIT_PIXEL 2.0f
+
+/* Tools don't stack: each one has its own durability */
+static unsigned int stack_max(ItemType type)
+{
+    return item_type_is_tool(type) ? 1 : ITEM_STACK_MAX;
+}
 
 static ItemStack empty_stack(void)
 {
@@ -72,10 +79,10 @@ void inventory_scroll_hotbar(Inventory *inventory, int direction)
 
 static bool add_to_stack(ItemStack *stack, ItemType type, unsigned int *remaining)
 {
-    if (!stack || !remaining || *remaining == 0 || stack->type != type || stack->amount >= ITEM_STACK_MAX)
+    if (!stack || !remaining || *remaining == 0 || stack->type != type || stack->amount >= stack_max(type))
         return false;
 
-    unsigned int freeSpace = ITEM_STACK_MAX - stack->amount;
+    unsigned int freeSpace = stack_max(type) - stack->amount;
     unsigned int added = (*remaining < freeSpace) ? *remaining : freeSpace;
     stack->amount += added;
     *remaining -= added;
@@ -87,9 +94,10 @@ static bool put_in_empty_stack(ItemStack *stack, ItemType type, unsigned int *re
     if (!stack || !remaining || *remaining == 0 || !stack_is_empty(stack))
         return false;
 
-    unsigned int added = (*remaining < ITEM_STACK_MAX) ? *remaining : ITEM_STACK_MAX;
+    unsigned int added = (*remaining < stack_max(type)) ? *remaining : stack_max(type);
     stack->type = type;
     stack->amount = added;
+    stack->durability = item_type_is_tool(type) ? TOOL_DURABILITY : 0;
     *remaining -= added;
     return added > 0;
 }
@@ -138,10 +146,45 @@ bool inventory_consume_selected(Inventory *inventory, unsigned int amount)
     return true;
 }
 
+void inventory_wear_selected_tool(Inventory *inventory)
+{
+    if (!inventory || inventory->selectedSlot < 0 || inventory->selectedSlot >= INVENTORY_BAR_SIZE)
+        return;
+
+    ItemStack *stack = &inventory->bar[inventory->selectedSlot];
+    if (stack_is_empty(stack) || !item_type_is_tool(stack->type))
+        return;
+
+    if (--stack->durability <= 0)
+        *stack = empty_stack();   /* the tool broke */
+}
+
+/* Moves a whole stack, keeping its durability */
+static bool move_to_empty(ItemStack *target, ItemStack *source)
+{
+    if (!stack_is_empty(target))
+        return false;
+
+    *target = *source;
+    *source = empty_stack();
+    return true;
+}
+
 void inventory_return_cursor(Inventory *inventory)
 {
     if (!inventory || stack_is_empty(&inventory->cursorStack))
         return;
+
+    /* inventory_add_item would give a tool full durability again */
+    if (item_type_is_tool(inventory->cursorStack.type)) {
+        for (int i = 0; i < INVENTORY_STORAGE_SIZE; i++)
+            if (move_to_empty(&inventory->slots[i], &inventory->cursorStack))
+                return;
+        for (int i = 0; i < INVENTORY_BAR_SIZE; i++)
+            if (move_to_empty(&inventory->bar[i], &inventory->cursorStack))
+                return;
+        return;
+    }
 
     if (inventory_add_item(inventory, inventory->cursorStack.type, inventory->cursorStack.amount))
         inventory->cursorStack = empty_stack();
@@ -199,6 +242,37 @@ static void draw_item_icon(const ItemObject *itemObject, ItemType type, float x,
     }
 }
 
+/* Each digit is 3x5 pixels; every row is 3 bits */
+static const unsigned char digit_rows[10][5] = {
+    {7,5,5,5,7}, {2,6,2,2,7}, {7,1,7,4,7}, {7,1,7,1,7}, {5,5,7,1,1},
+    {7,4,7,1,7}, {7,4,7,5,7}, {7,1,1,1,1}, {7,5,7,5,7}, {7,5,7,1,7}
+};
+
+static void draw_digit(int digit, float x, float y, float r, float g, float b)
+{
+    for (int row = 0; row < 5; row++)
+        for (int column = 0; column < 3; column++)
+            if (digit_rows[digit][row] & (4 >> column))
+                draw_rect(x + column * DIGIT_PIXEL, y + row * DIGIT_PIXEL,
+                          DIGIT_PIXEL, DIGIT_PIXEL, r, g, b, 1.0f);
+}
+
+/* Draws a number so that it ends at (right, bottom), with a shadow */
+static void draw_number(unsigned int value, float right, float bottom,
+                        float r, float g, float b)
+{
+    float x = right - 3 * DIGIT_PIXEL;
+    float y = bottom - 5 * DIGIT_PIXEL;
+
+    do {
+        int digit = (int)(value % 10);
+        draw_digit(digit, x + DIGIT_PIXEL, y + DIGIT_PIXEL, 0.0f, 0.0f, 0.0f);
+        draw_digit(digit, x, y, r, g, b);
+        value /= 10;
+        x -= 4 * DIGIT_PIXEL;
+    } while (value > 0);
+}
+
 static void draw_stack(
     const ItemObject *itemObject,
     const ItemStack *stack,
@@ -210,6 +284,18 @@ static void draw_stack(
         return;
 
     draw_item_icon(itemObject, stack->type, (float)x + 8.0f, (float)y + 8.0f, SLOT_SIZE - 16.0f);
+
+    float right = (float)(x + SLOT_SIZE - 5);
+    float bottom = (float)(y + SLOT_SIZE - 5);
+
+    if (item_type_is_tool(stack->type)) {
+        /* Green when new, red when almost broken */
+        float left = (float)stack->durability / TOOL_DURABILITY;
+        draw_number((unsigned int)stack->durability, right, bottom,
+                    1.0f - left * 0.7f, 0.3f + left * 0.7f, 0.3f);
+    } else {
+        draw_number(stack->amount, right, bottom, 1.0f, 1.0f, 1.0f);
+    }
 }
 
 static bool point_in_slot(int mouseX, int mouseY, int x, int y)

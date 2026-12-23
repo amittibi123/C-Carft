@@ -473,9 +473,14 @@ static void update_breaking(GameState *gs, float dt)
     RaycastHit hit;
 
     if (breaking_update(&gs->breaking, &gs->player, &gs->world,
-                        &gs->itemObject, heldItem, dt, &hit))
+                        &gs->itemObject, heldItem, dt, &hit)) {
         item_object_attack(&gs->itemObject, heldItem, &gs->player,
                            &gs->world, &gs->itemEntities);
+
+        /* Instant blocks like flowers don't wear the tool */
+        if (block_type_health(hit.blockType) > 0.0f)
+            inventory_wear_selected_tool(&gs->inventory);
+    }
 }
 
 static void update_fps(GameState *gs)
@@ -589,40 +594,40 @@ static void handle_events(GameState *gs)
 
     while (SDL_PollEvent(&event)) {
         switch (event.type) {
-        case SDL_QUIT:
-            gs->inGame = false;
-            gs->running = false;
-            break;
+            case SDL_QUIT:
+                gs->inGame = false;
+                gs->running = false;
+                break;
 
-        case SDL_WINDOWEVENT:
-            if (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
-                event.window.event == SDL_WINDOWEVENT_RESIZED)
-                refresh_viewport(gs);
-            break;
+            case SDL_WINDOWEVENT:
+                if (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
+                    event.window.event == SDL_WINDOWEVENT_RESIZED)
+                    refresh_viewport(gs);
+                break;
 
-        case SDL_KEYDOWN:
-            if (!event.key.repeat)
-                handle_key(gs, event.key.keysym.sym);
-            break;
+            case SDL_KEYDOWN:
+                if (!event.key.repeat)
+                    handle_key(gs, event.key.keysym.sym);
+                break;
 
-        case SDL_MOUSEWHEEL:
-            if (!gs->inventoryOpen)
-                inventory_scroll_hotbar(&gs->inventory, event.wheel.y);
-            break;
+            case SDL_MOUSEWHEEL:
+                if (!gs->inventoryOpen)
+                    inventory_scroll_hotbar(&gs->inventory, event.wheel.y);
+                break;
 
-        case SDL_MOUSEMOTION:
-            if (gs->mouseCaptured) {
-                gs->cam.yaw -= event.motion.xrel * MOUSE_SENSITIVITY;
-                gs->cam.pitch -= event.motion.yrel * MOUSE_SENSITIVITY;
+            case SDL_MOUSEMOTION:
+                if (gs->mouseCaptured) {
+                    gs->cam.yaw -= event.motion.xrel * MOUSE_SENSITIVITY;
+                    gs->cam.pitch -= event.motion.yrel * MOUSE_SENSITIVITY;
 
-                if (gs->cam.pitch > 89.0f) gs->cam.pitch = 89.0f;
-                if (gs->cam.pitch < -89.0f) gs->cam.pitch = -89.0f;
-            }
-            break;
+                    if (gs->cam.pitch > 89.0f) gs->cam.pitch = 89.0f;
+                    if (gs->cam.pitch < -89.0f) gs->cam.pitch = -89.0f;
+                }
+                break;
 
-        case SDL_MOUSEBUTTONDOWN:
-            handle_mouse_button(gs, &event.button);
-            break;
+            case SDL_MOUSEBUTTONDOWN:
+                handle_mouse_button(gs, &event.button);
+                break;
         }
     }
 }
