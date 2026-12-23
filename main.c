@@ -96,7 +96,6 @@ static void set_mouse_captured(GameState *gs, bool captured);
 static void handle_key(GameState *gs, SDL_Keycode key);
 static void handle_mouse_button(GameState *gs, const SDL_MouseButtonEvent *button);
 static void update_breaking(GameState *gs, float dt);
-static void break_block(GameState *gs, RaycastHit hit);
 static void update_dropped_items(GameState *gs, float dt);
 static void draw_dropped_items(GameState *gs);
 static void update_fps(GameState *gs);
@@ -264,6 +263,11 @@ static bool session_init(GameState *gs)
     gs->listReady = true;
 
     inventory_init(&gs->inventory);
+
+    /* Starting tools, for testing */
+    inventory_add_item(&gs->inventory, ITEM_TYPE_PICKAXE, 1);
+    inventory_add_item(&gs->inventory, ITEM_TYPE_AXE, 1);
+    inventory_add_item(&gs->inventory, ITEM_TYPE_SHOVEL, 1);
 
     /* -------- Storage thread -------- */
 
@@ -466,12 +470,12 @@ static void update_breaking(GameState *gs, float dt)
     }
 
     ItemType heldItem = inventory_get_selected_item(&gs->inventory);
-    float damage = item_object_get_damage(&gs->itemObject, heldItem);
     RaycastHit hit;
 
     if (breaking_update(&gs->breaking, &gs->player, &gs->world,
-                        damage, dt, &hit))
-        break_block(gs, hit);
+                        &gs->itemObject, heldItem, dt, &hit))
+        item_object_attack(&gs->itemObject, heldItem, &gs->player,
+                           &gs->world, &gs->itemEntities);
 }
 
 static void update_fps(GameState *gs)
@@ -670,33 +674,12 @@ static void handle_mouse_button(GameState *gs, const SDL_MouseButtonEvent *butto
     if (!gs->mouseCaptured)
         return;
 
+    /* Left button is held, not clicked: see update_breaking */
+    if (button->button != SDL_BUTTON_RIGHT)
+        return;
+
     ItemType heldItem = inventory_get_selected_item(&gs->inventory);
 
-    if (button->button == SDL_BUTTON_LEFT) {
-        item_object_attack(&gs->itemObject, heldItem, &gs->player, &gs->world);
-    } else if (button->button == SDL_BUTTON_RIGHT) {
-        if (item_object_use(&gs->itemObject, heldItem, &gs->player, &gs->world))
-            inventory_consume_selected(&gs->inventory, 1);
-    }
-}
-
-static void break_block(GameState *gs, RaycastHit hit)
-{
-    ItemType itemType = item_object_item_from_block(hit.blockType);
-    if (!world_set_block_at(&gs->world, hit.x, hit.y, hit.z, BLOCK_AIR))
-        return;
-
-    if (itemType == ITEM_TYPE_NONE)
-        return;
-
-    ItemEntity droppedItem = item_entity_create(
-        (float)hit.x,
-        (float)hit.y + 0.25f,
-        (float)hit.z,
-        itemType,
-        1,
-        &gs->itemObject
-    );
-
-    list_add(&gs->itemEntities, &droppedItem);
+    if (item_object_use(&gs->itemObject, heldItem, &gs->player, &gs->world))
+        inventory_consume_selected(&gs->inventory, 1);
 }

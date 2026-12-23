@@ -7,6 +7,7 @@
 #include "block.h"
 #include "world.h"
 #include "player.h"
+#include "items/itemObject.h"
 
 #define BREAK_REACH 6.0f
 #define BREAK_COOLDOWN 0.15f   /* pause between two broken blocks, seconds */
@@ -29,7 +30,8 @@ void breaking_reset(BreakState *state);
 /* Call every frame while the button is held. Returns true when the block's
    health ran out; *broken then holds the block to remove. */
 bool breaking_update(BreakState *state, Player *player, World *world,
-                     float damagePerSecond, float dt, RaycastHit *broken);
+                     const ItemObject *items, ItemType heldItem,
+                     float dt, RaycastHit *broken);
 
 /* Call after world_draw, while the camera matrix is still active. */
 void breaking_draw(const BreakState *state);

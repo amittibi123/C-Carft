@@ -7,6 +7,7 @@
 #include "item.h"
 #include "blockItem.h"
 #include "../model/model.h"
+#include "tools/toolObject.h"
 
 /* Block damage per second with an empty hand */
 #define HAND_DAMAGE 5.0f
@@ -15,11 +16,13 @@ struct Player;
 struct World;
 
 typedef bool (*ItemUseFunction)(const Item *, struct Player *, struct World *);
-typedef void (*ItemAttackFunction)(const Item *, struct Player *, struct World *);
+typedef void (*ItemAttackFunction)(const Item *, struct Player *, struct World *,
+                                   const struct ItemObject *, List *);
 
 typedef struct ItemObject {
     Item *items[ITEM_TYPE_AMOUNT];
     BlockItem blockItems[ITEM_TYPE_AMOUNT];
+    ToolObject tools;
 
     ItemUseFunction use[ITEM_TYPE_AMOUNT];
     ItemAttackFunction attack[ITEM_TYPE_AMOUNT];
@@ -41,8 +44,9 @@ bool item_object_register(
 void item_object_free(ItemObject *object);
 
 bool item_object_use(ItemObject *object, ItemType type, struct Player *player, struct World *world);
-void item_object_attack(ItemObject *object, ItemType type, struct Player *player, struct World *world);
-float item_object_get_damage(const ItemObject *object, ItemType type);
+void item_object_attack(ItemObject *object, ItemType type, struct Player *player,
+                        struct World *world, List *drops);
+float item_object_get_damage(const ItemObject *object, ItemType type, BlockType block);
 
 ItemType item_object_item_from_block(BlockType blockType);
 BlockType item_object_block_from_item(ItemType itemType);

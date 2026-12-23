@@ -4,8 +4,12 @@
 #include <stdbool.h>
 #include "world.h"
 #include "player.h"
+#include "../list.h"
 
-/* Block items use the same numbers as BlockType, in the same order. */
+struct ItemObject;
+
+/* Block items use the same numbers as BlockType, in the same order.
+   Tools come after all the blocks. */
 typedef enum {
     ITEM_TYPE_NONE = 0,
     ITEM_TYPE_GRASS_BLOCK,
@@ -129,6 +133,12 @@ typedef enum {
     ITEM_TYPE_CURL_CROP_1_BLOCK,
     ITEM_TYPE_CURL_CROP_2_BLOCK,
     ITEM_TYPE_CURL_CROP_3_BLOCK,
+
+    /* Tools */
+    ITEM_TYPE_PICKAXE,
+    ITEM_TYPE_AXE,
+    ITEM_TYPE_SHOVEL,
+
     ITEM_TYPE_AMOUNT
 } ItemType;
 
@@ -140,6 +150,7 @@ Item item_create(ItemType type);
 bool item_is_valid(const Item *item);
 
 void item_use(void *ptr);
-void item_attack(void *ptr, struct Player *player, struct World *world);
+void item_attack(const Item *item, struct Player *player, struct World *world,
+                 const struct ItemObject *object, List *drops);
 
 #endif

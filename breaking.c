@@ -85,7 +85,8 @@ void breaking_reset(BreakState *state)
 }
 
 bool breaking_update(BreakState *state, Player *player, World *world,
-                     float damagePerSecond, float dt, RaycastHit *broken)
+                     const ItemObject *items, ItemType heldItem,
+                     float dt, RaycastHit *broken)
 {
     if (state->cooldown > 0.0f) {
         state->cooldown -= dt;
@@ -111,7 +112,8 @@ bool breaking_update(BreakState *state, Player *player, World *world,
         state->damage = 0.0f;
     }
 
-    state->damage += damagePerSecond * dt;
+    /* The damage depends on both the held item and the block */
+    state->damage += item_object_get_damage(items, heldItem, state->type) * dt;
 
     if (state->damage < block_type_health(state->type))
         return false;

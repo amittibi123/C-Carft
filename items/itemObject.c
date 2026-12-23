@@ -6,9 +6,10 @@
 #include <string.h>
 #include <stdio.h>
 
+/* Block items come first and match BlockType. Tools come after them. */
 _Static_assert(
-    (int)ITEM_TYPE_AMOUNT == (int)BLOCK_TYPE_COUNT,
-    "ItemType and BlockType must stay in the same order"
+    (int)ITEM_TYPE_PICKAXE == (int)BLOCK_TYPE_COUNT,
+    "Block items must match BlockType, with tools after them"
 );
 
 /* Average color of each icon, filled by item_object_init. */
@@ -41,18 +42,21 @@ bool item_object_init(ItemObject *object)
     for (int i = 0; i < ITEM_TYPE_AMOUNT; i++)
         object->damage[i] = HAND_DAMAGE;
 
+    /* The empty hand is not registered below, so set its attack here */
+    object->attack[ITEM_TYPE_NONE] = item_attack;
+
     if (!block_textures_create_icons(
         object->inventoryTextures,
         item_colors,
-        ITEM_TYPE_AMOUNT
+        BLOCK_TYPE_COUNT
     )) {
         fprintf(stderr, "Item icons unavailable, using white.\n");
 
-        for (int i = 1; i < ITEM_TYPE_AMOUNT; i++)
+        for (int i = 1; i < BLOCK_TYPE_COUNT; i++)
             item_colors[i][0] = item_colors[i][1] = item_colors[i][2] = 1.0f;
     }
 
-    for (int i = 1; i < ITEM_TYPE_AMOUNT; i++) {
+    for (int i = 1; i < BLOCK_TYPE_COUNT; i++) {
         object->blockItems[i].item.type = (ItemType)i;
         object->blockItems[i].blockType = (BlockType)i;
 
@@ -60,7 +64,7 @@ bool item_object_init(ItemObject *object)
             object,
             &object->blockItems[i].item,
             block_item_use,
-            block_item_attack
+            item_attack
         )) {
             item_object_free(object);
             return false;
@@ -82,6 +86,14 @@ bool item_object_init(ItemObject *object)
             return false;
         }
     }
+
+    if (!tool_object_init(&object->tools, object)) {
+        item_object_free(object);
+        return false;
+    }
+
+    for (int i = BLOCK_TYPE_COUNT; i < ITEM_TYPE_AMOUNT; i++)
+        item_colors[i][0] = item_colors[i][1] = item_colors[i][2] = 1.0f;
 
     return true;
 }
@@ -109,19 +121,23 @@ bool item_object_use(ItemObject *object, ItemType type, struct Player *player, s
     return object->use[type](object->items[type], player, world);
 }
 
-void item_object_attack(ItemObject *object, ItemType type, struct Player *player, struct World *world)
+void item_object_attack(ItemObject *object, ItemType type, struct Player *player,
+                        struct World *world, List *drops)
 {
-    if (!object || type <= ITEM_TYPE_NONE || type >= ITEM_TYPE_AMOUNT || !object->attack[type])
+    if (!object || type < ITEM_TYPE_NONE || type >= ITEM_TYPE_AMOUNT || !object->attack[type])
         return;
 
-    if (object->items[type])
-        object->attack[type](object->items[type], player, world);
+    object->attack[type](object->items[type], player, world, object, drops);
 }
 
-float item_object_get_damage(const ItemObject *object, ItemType type)
+float item_object_get_damage(const ItemObject *object, ItemType type, BlockType block)
 {
     if (!object || type < ITEM_TYPE_NONE || type >= ITEM_TYPE_AMOUNT)
         return HAND_DAMAGE;
+
+    /* Downcast: Item -> Tool, safe because Item is Tool's first field */
+    if (item_type_is_tool(type) && object->items[type])
+        return tool_get_damage((const Tool *)object->items[type], block, HAND_DAMAGE);
 
     return object->damage[type];
 }
@@ -136,8 +152,8 @@ ItemType item_object_item_from_block(BlockType blockType)
 
 BlockType item_object_block_from_item(ItemType itemType)
 {
-    if (itemType <= ITEM_TYPE_NONE || itemType >= ITEM_TYPE_AMOUNT)
-        return BLOCK_AIR;
+    if (itemType <= ITEM_TYPE_NONE || (int)itemType >= (int)BLOCK_TYPE_COUNT)
+        return BLOCK_AIR;   /* tools are not blocks */
 
     return (BlockType)itemType;
 }

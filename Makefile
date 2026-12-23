@@ -38,7 +38,9 @@ SRCS = \
     world.c \
     textures.c \
     structures.c \
-    breaking.c
+    breaking.c \
+    items/tools/tool.c \
+    items/tools/toolObject.c
 
 OBJS = $(SRCS:%.c=$(BUILD_DIR)/%.o)
 DEPS = $(OBJS:.o=.d)
