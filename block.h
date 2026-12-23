@@ -156,6 +156,8 @@ typedef struct {
 
     BlockType type;
 
+    float durability;
+
 } Block;
 
 
@@ -201,6 +203,9 @@ Block block_create_typed(
 
 /* False for air, water, lava and plants. Use this for player collision. */
 bool block_type_is_collidable(BlockType type);
+
+/* How much damage it takes to break this block. */
+float block_type_health(BlockType type);
 
 /* Readable name, e.g. "STONE_BRICKS". */
 const char *block_type_name(BlockType type);

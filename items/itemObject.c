@@ -37,6 +37,10 @@ bool item_object_init(ItemObject *object)
 
     memset(object, 0, sizeof(*object));
 
+    /* Every item hits like a hand. Change single items here, e.g. tools. */
+    for (int i = 0; i < ITEM_TYPE_AMOUNT; i++)
+        object->damage[i] = HAND_DAMAGE;
+
     if (!block_textures_create_icons(
         object->inventoryTextures,
         item_colors,
@@ -112,6 +116,14 @@ void item_object_attack(ItemObject *object, ItemType type, struct Player *player
 
     if (object->items[type])
         object->attack[type](object->items[type], player, world);
+}
+
+float item_object_get_damage(const ItemObject *object, ItemType type)
+{
+    if (!object || type < ITEM_TYPE_NONE || type >= ITEM_TYPE_AMOUNT)
+        return HAND_DAMAGE;
+
+    return object->damage[type];
 }
 
 ItemType item_object_item_from_block(BlockType blockType)

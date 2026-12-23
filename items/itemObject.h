@@ -8,6 +8,9 @@
 #include "blockItem.h"
 #include "../model/model.h"
 
+/* Block damage per second with an empty hand */
+#define HAND_DAMAGE 5.0f
+
 struct Player;
 struct World;
 
@@ -20,6 +23,9 @@ typedef struct ItemObject {
 
     ItemUseFunction use[ITEM_TYPE_AMOUNT];
     ItemAttackFunction attack[ITEM_TYPE_AMOUNT];
+
+    /* Block damage per second. Index ITEM_TYPE_NONE is the empty hand. */
+    float damage[ITEM_TYPE_AMOUNT];
 
     GLuint inventoryTextures[ITEM_TYPE_AMOUNT];
     Model models[ITEM_TYPE_AMOUNT];
@@ -36,6 +42,7 @@ void item_object_free(ItemObject *object);
 
 bool item_object_use(ItemObject *object, ItemType type, struct Player *player, struct World *world);
 void item_object_attack(ItemObject *object, ItemType type, struct Player *player, struct World *world);
+float item_object_get_damage(const ItemObject *object, ItemType type);
 
 ItemType item_object_item_from_block(BlockType blockType);
 BlockType item_object_block_from_item(ItemType itemType);

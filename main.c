@@ -20,6 +20,7 @@
 #include "inventory/inventory.h"
 #include "manu.h"
 #include "savegame.h"
+#include "breaking.h"
 
 #define SCREEN_W 1600
 #define SCREEN_H 900
@@ -51,6 +52,7 @@ typedef struct {
 
     Inventory inventory;
     List itemEntities;
+    BreakState breaking;
 
     bool inGame;               /* false = back to the main menu */
     bool paused;
@@ -93,7 +95,8 @@ static void refresh_viewport(GameState *gs);
 static void set_mouse_captured(GameState *gs, bool captured);
 static void handle_key(GameState *gs, SDL_Keycode key);
 static void handle_mouse_button(GameState *gs, const SDL_MouseButtonEvent *button);
-static void handle_block_break(GameState *gs);
+static void update_breaking(GameState *gs, float dt);
+static void break_block(GameState *gs, RaycastHit hit);
 static void update_dropped_items(GameState *gs, float dt);
 static void draw_dropped_items(GameState *gs);
 static void update_fps(GameState *gs);
@@ -212,6 +215,11 @@ static bool session_init(GameState *gs)
     }
     gs->itemsReady = true;
 
+    if (!breaking_init(&gs->breaking)) {
+        fprintf(stderr, "Failed to create crack texture.\n");
+        return false;
+    }
+
     /* -------- World -------- */
 
     gs->world = world_create();
@@ -316,6 +324,8 @@ static void session_free(GameState *gs)
     if (gs->itemsReady)
         item_object_free(&gs->itemObject);
 
+    breaking_free(&gs->breaking);   /* safe if never initialized */
+
     if (gs->texturesReady)
         block_textures_free();
 
@@ -404,6 +414,7 @@ static void update(GameState *gs, float dt)
     SDL_GetMouseState(&gs->mouseX, &gs->mouseY);
 
     entity_object_update(&gs->entityObject, &gs->player, &gs->world, dt);
+    update_breaking(gs, dt);
     update_dropped_items(gs, dt);
 
     world_storage_request_update(&gs->world, gs->cam.x, gs->cam.z, CHUNK_RADIUS);
@@ -442,6 +453,25 @@ static void update_dropped_items(GameState *gs, float dt)
     }
 
     list_write_unlock(items);
+}
+
+static void update_breaking(GameState *gs, float dt)
+{
+    Uint32 buttons = SDL_GetMouseState(NULL, NULL);
+    bool holding = (buttons & SDL_BUTTON(SDL_BUTTON_LEFT)) != 0;
+
+    if (!holding || !gs->mouseCaptured || gs->inventoryOpen || gs->paused) {
+        breaking_reset(&gs->breaking);
+        return;
+    }
+
+    ItemType heldItem = inventory_get_selected_item(&gs->inventory);
+    float damage = item_object_get_damage(&gs->itemObject, heldItem);
+    RaycastHit hit;
+
+    if (breaking_update(&gs->breaking, &gs->player, &gs->world,
+                        damage, dt, &hit))
+        break_block(gs, hit);
 }
 
 static void update_fps(GameState *gs)
@@ -489,6 +519,7 @@ static void render(GameState *gs)
     block_draw_end();
     block_textures_unbind();
 
+    breaking_draw(&gs->breaking);
     draw_dropped_items(gs);
 
     /* -------- 2D UI -------- */
@@ -643,21 +674,15 @@ static void handle_mouse_button(GameState *gs, const SDL_MouseButtonEvent *butto
 
     if (button->button == SDL_BUTTON_LEFT) {
         item_object_attack(&gs->itemObject, heldItem, &gs->player, &gs->world);
-        handle_block_break(gs);
     } else if (button->button == SDL_BUTTON_RIGHT) {
         if (item_object_use(&gs->itemObject, heldItem, &gs->player, &gs->world))
             inventory_consume_selected(&gs->inventory, 1);
     }
 }
 
-static void handle_block_break(GameState *gs)
+static void break_block(GameState *gs, RaycastHit hit)
 {
-    if (!player_raycast(&gs->player, &gs->world, 6.0f))
-        return;
-
-    const RaycastHit hit = gs->player.raycast;
     ItemType itemType = item_object_item_from_block(hit.blockType);
-
     if (!world_set_block_at(&gs->world, hit.x, hit.y, hit.z, BLOCK_AIR))
         return;
 

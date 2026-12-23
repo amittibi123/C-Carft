@@ -224,6 +224,72 @@ const char *block_type_name(BlockType type)
 }
 
 
+/* -------------------- Block Health -------------------- */
+
+float block_type_health(BlockType type)
+{
+    /* Plants and liquids break at once */
+    if (block_get_info(type)->shape == SHAPE_CROSS ||
+        type == BLOCK_WATER || type == BLOCK_LAVA)
+        return 0.0f;
+
+    switch (type) {
+    case BLOCK_LEAVES:
+    case BLOCK_PINE_LEAVES:
+    case BLOCK_BUSHY_LEAVES:
+        return 1.5f;
+
+    case BLOCK_GLASS:
+    case BLOCK_SNOW:
+        return 2.0f;
+
+    case BLOCK_GRASS:
+    case BLOCK_DIRT:
+    case BLOCK_SAND:
+    case BLOCK_GRAVEL:
+    case BLOCK_SNOWY_GRASS:
+        return 4.0f;
+
+    case BLOCK_LOG:
+    case BLOCK_DARK_LOG:
+    case BLOCK_SPECKLED_LOG:
+    case BLOCK_BIRCH_LOG:
+    case BLOCK_PLANKS:
+    case BLOCK_PALE_PLANKS:
+    case BLOCK_WOOD_PANEL:
+    case BLOCK_DARK_WOOD:
+    case BLOCK_CRATE:
+    case BLOCK_CHEST:
+    case BLOCK_CABINET:
+    case BLOCK_BARREL:
+        return 10.0f;
+
+    case BLOCK_STONE:
+    case BLOCK_COBBLESTONE:
+    case BLOCK_STONE_BRICKS:
+    case BLOCK_BRICKS:
+    case BLOCK_BRICKS_SOOTY:
+    case BLOCK_BRICKS_DARK:
+        return 15.0f;
+
+    case BLOCK_GREEN_ORE:
+    case BLOCK_IRON_ORE:
+    case BLOCK_COAL_ORE:
+    case BLOCK_COPPER_ORE:
+    case BLOCK_SILVER_ORE:
+    case BLOCK_BLUE_ORE:
+    case BLOCK_STEEL:
+        return 20.0f;
+
+    case BLOCK_OBSIDIAN:
+        return 60.0f;
+
+    default:
+        return 8.0f;
+    }
+}
+
+
 /* -------------------- Block Creation -------------------- */
 
 Block block_create(
@@ -247,7 +313,9 @@ Block block_create(
         .colorGreen = colorGreen,
         .colorBlue = colorBlue,
 
-        .type = BLOCK_DIRT
+        .type = BLOCK_DIRT,
+
+        .durability = 5
     };
 
     return b;

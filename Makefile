@@ -37,7 +37,8 @@ SRCS = \
     savegame.c\
     world.c \
     textures.c \
-    structures.c
+    structures.c \
+    breaking.c
 
 OBJS = $(SRCS:%.c=$(BUILD_DIR)/%.o)
 DEPS = $(OBJS:.o=.d)
