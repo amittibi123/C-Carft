@@ -11,13 +11,13 @@
 typedef struct StorageState StorageState;
 
 /**
- * @brief Stores related data used by this module.
+ * @brief Owns loaded chunks and the background storage worker for a world.
  */
 typedef struct World {
-    List chunks; /**< Chunks field. */
-    StorageState *storage;
+    List chunks; /**< Thread-safe list containing loaded Chank values. */
+    StorageState *storage; /**< Background storage state, or NULL when stopped. */
 
-    char dir[WORLD_DIR_MAX]; /**< Dir field. */
+    char dir[WORLD_DIR_MAX]; /**< Directory used to persist chunk cache files. */
 } World;
 
 
@@ -81,6 +81,13 @@ void world_add_chunk(World *world, Chank chunk);
  */
 bool world_has_chunk_at(const World *world, int startX, int startY, int startZ);
 
+/** @brief Finds a block by world coordinates while the caller holds the chunk-list lock.
+ * @param world World containing the chunks.
+ * @param x World-space X coordinate.
+ * @param y World-space Y coordinate.
+ * @param z World-space Z coordinate.
+ * @return Pointer to the block, or NULL when no loaded chunk contains it.
+ */
 Block *world_get_block_at_locked(
     World *world,
     int x,
