@@ -5,6 +5,15 @@
 
 /* -------------------- Block Placement -------------------- */
 
+/**
+ * @brief Places a typed block in a chunk when the local coordinates are within chunk bounds.
+ * @param chunk Chunk whose block array is modified; must point to a valid chunk.
+ * @param x Local X coordinate within the chunk.
+ * @param y Vertical block coordinate within the chunk's supported height.
+ * @param z Local Z coordinate within the chunk.
+ * @param type Block type to create at the requested position.
+ * @return void. Does nothing when any coordinate is outside the chunk bounds.
+ */
 static void structure_set_block(
     Chank *chunk,
     int x,
@@ -29,6 +38,15 @@ static void structure_set_block(
 
 /* -------------------- Tree -------------------- */
 
+/**
+ * @brief Generates a tree trunk and leaf canopy at the supplied local chunk position.
+ * @param chunk Chunk receiving the tree blocks.
+ * @param x Local X coordinate of the trunk.
+ * @param y Base Y coordinate of the trunk.
+ * @param z Local Z coordinate of the trunk.
+ * @param hash Value used to choose a deterministic trunk height.
+ * @return void. Places log and leaf blocks through structure_set_block; out-of-bounds blocks are skipped.
+ */
 static void generate_tree(
     Chank *chunk,
     int x,
@@ -76,6 +94,16 @@ static void generate_tree(
 
 /* -------------------- Structure Dispatcher -------------------- */
 
+/**
+ * @brief Generates the requested structure in a chunk.
+ * @param chunk Destination chunk; if NULL, no structure is generated.
+ * @param type Structure type to generate.
+ * @param x Local X coordinate of the structure origin.
+ * @param y Vertical coordinate of the structure origin.
+ * @param z Local Z coordinate of the structure origin.
+ * @param hash Deterministic value used by structure generation variants.
+ * @return void. Currently dispatches tree generation for STRUCTURE_TREE and ignores unsupported types.
+ */
 void structure_generate(
     Chank *chunk,
     StructureType type,
