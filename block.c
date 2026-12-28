@@ -29,12 +29,20 @@ static bool batch_mode = false;
 static bool batch_drawing = false;
 
 
+/**
+ * @brief Block Reset Drawn Faces.
+ * @return void.
+ */
 void block_reset_drawn_faces(void)
 {
     drawn_faces_count = 0;
 }
 
 
+/**
+ * @brief Block Get Drawn Faces.
+ * @return int result.
+ */
 int block_get_drawn_faces(void)
 {
     return drawn_faces_count;
@@ -207,6 +215,11 @@ static const BlockInfo *block_get_info(BlockType type)
 }
 
 
+/**
+ * @brief Block Type Is Collidable.
+ * @param type Type input used by this function.
+ * @return bool result.
+ */
 bool block_type_is_collidable(BlockType type)
 {
     BlockShape shape = block_get_info(type)->shape;
@@ -226,6 +239,11 @@ const char *block_type_name(BlockType type)
 
 /* -------------------- Block Health -------------------- */
 
+/**
+ * @brief Block Type Health.
+ * @param type Type input used by this function.
+ * @return float result.
+ */
 float block_type_health(BlockType type)
 {
     /* Plants and liquids break at once */
@@ -292,6 +310,17 @@ float block_type_health(BlockType type)
 
 /* -------------------- Block Creation -------------------- */
 
+/**
+ * @brief Block Create.
+ * @param x X input used by this function.
+ * @param y Y input used by this function.
+ * @param z Z input used by this function.
+ * @param size Size input used by this function.
+ * @param colorRed ColorRed input used by this function.
+ * @param colorGreen ColorGreen input used by this function.
+ * @param colorBlue ColorBlue input used by this function.
+ * @return Block result.
+ */
 Block block_create(
     int x,
     int y,
@@ -322,6 +351,15 @@ Block block_create(
 }
 
 
+/**
+ * @brief Block Create Typed.
+ * @param x X input used by this function.
+ * @param y Y input used by this function.
+ * @param z Z input used by this function.
+ * @param size Size input used by this function.
+ * @param type Type input used by this function.
+ * @return Block result.
+ */
 Block block_create_typed(
     int x,
     int y,
@@ -350,6 +388,11 @@ Block block_create_typed(
 
 /* -------------------- Block Properties -------------------- */
 
+/**
+ * @brief Block Is Renderable.
+ * @param block Block input used by this function.
+ * @return static bool result.
+ */
 static bool block_is_renderable(const Block *block)
 {
     return
@@ -361,6 +404,18 @@ static bool block_is_renderable(const Block *block)
 
 /* -------------------- Neighbor Checking -------------------- */
 
+/**
+ * @brief Is Face Hidden.
+ * @param world World input used by this function.
+ * @param type Type input used by this function.
+ * @param x X input used by this function.
+ * @param y Y input used by this function.
+ * @param z Z input used by this function.
+ * @param wx Wx input used by this function.
+ * @param wy Wy input used by this function.
+ * @param wz Wz input used by this function.
+ * @return static bool result.
+ */
 static bool is_face_hidden(
     const World *world,
     const Block blocks[][CHANK_SIZE][CHANK_HIGHT],
@@ -411,6 +466,15 @@ static bool is_face_hidden(
 
 /* -------------------- Visible Faces -------------------- */
 
+/**
+ * @brief Block Get Visible Faces.
+ * @param world World input used by this function.
+ * @param x X input used by this function.
+ * @param y Y input used by this function.
+ * @param z Z input used by this function.
+ * @param frustum Frustum input used by this function.
+ * @return uint8_t result.
+ */
 uint8_t block_get_visible_faces(
     const World *world,
     const Block blocks[][CHANK_SIZE][CHANK_HIGHT],
@@ -556,6 +620,12 @@ uint8_t block_get_visible_faces(
 
 /* -------------------- Texture Selection -------------------- */
 
+/**
+ * @brief Block Get Texture Tile.
+ * @param type Type input used by this function.
+ * @param face Face input used by this function.
+ * @return static int result.
+ */
 static int block_get_texture_tile(
     BlockType type,
     uint8_t face
@@ -576,6 +646,12 @@ static int block_get_texture_tile(
 }
 
 
+/**
+ * @brief Set Face Color.
+ * @param type Type input used by this function.
+ * @param face Face input used by this function.
+ * @return static void result.
+ */
 static void set_face_color(
     BlockType type,
     uint8_t face
@@ -594,6 +670,12 @@ static void set_face_color(
 
 /* -------------------- Drawing Helpers -------------------- */
 
+/**
+ * @brief Draw Vertex.
+ * @param block Block input used by this function.
+ * @param vertex Vertex input used by this function.
+ * @return static void result.
+ */
 static void draw_vertex(
     const Block *block,
     const float vertex[3]
@@ -609,6 +691,16 @@ static void draw_vertex(
 
 /* -------------------- Draw Face -------------------- */
 
+/**
+ * @brief Draw Face.
+ * @param block Block input used by this function.
+ * @param tile Tile input used by this function.
+ * @param v1 V1 input used by this function.
+ * @param v2 V2 input used by this function.
+ * @param v3 V3 input used by this function.
+ * @param v4 V4 input used by this function.
+ * @return static void result.
+ */
 static void draw_face(
     const Block *block,
     int tile,
@@ -667,6 +759,10 @@ static void draw_face(
 
 /* -------------------- Batch Rendering -------------------- */
 
+/**
+ * @brief Block Draw Begin.
+ * @return void.
+ */
 void block_draw_begin(void)
 {
     batch_mode = true;
@@ -680,6 +776,10 @@ void block_draw_begin(void)
 }
 
 
+/**
+ * @brief Block Draw End.
+ * @return void.
+ */
 void block_draw_end(void)
 {
     if (batch_drawing) {
@@ -693,6 +793,12 @@ void block_draw_end(void)
 
 /* -------------------- Plant Rendering -------------------- */
 
+/**
+ * @brief Draw Cross.
+ * @param b B input used by this function.
+ * @param frustum Frustum input used by this function.
+ * @return static void result.
+ */
 static void draw_cross(
     const Block *b,
     const Frustum *frustum
@@ -744,6 +850,15 @@ static void draw_cross(
 
 /* -------------------- Block Rendering -------------------- */
 
+/**
+ * @brief Block Drew.
+ * @param world World input used by this function.
+ * @param x X input used by this function.
+ * @param y Y input used by this function.
+ * @param z Z input used by this function.
+ * @param frustum Frustum input used by this function.
+ * @return void.
+ */
 void block_drew(
     const World *world,
     const Block blocks[][CHANK_SIZE][CHANK_HIGHT],
@@ -945,6 +1060,13 @@ void block_drew(
 
 /* -------------------- Item Rendering -------------------- */
 
+/**
+ * @brief Block Get Icon Info.
+ * @param type Type input used by this function.
+ * @param tile Tile input used by this function.
+ * @param tint Tint input used by this function.
+ * @return void.
+ */
 void block_get_icon_info(BlockType type, int *tile, float tint[3])
 {
     const BlockInfo *info = block_get_info(type);
@@ -972,6 +1094,12 @@ void block_get_icon_info(BlockType type, int *tile, float tint[3])
 }
 
 
+/**
+ * @brief Block Draw Item.
+ * @param type Type input used by this function.
+ * @param size Size input used by this function.
+ * @return void.
+ */
 void block_draw_item(BlockType type, float size)
 {
     const BlockInfo *info = block_get_info(type);
