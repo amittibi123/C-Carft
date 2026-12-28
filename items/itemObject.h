@@ -15,9 +15,23 @@
 struct Player;
 struct World;
 
-/** Callback signature for using an item. */
+/**
+ * Callback signature for using an item.
+ * @param item Item instance being used.
+ * @param player Player performing the action.
+ * @param world World containing the interaction.
+ * @return true when the use action succeeds; otherwise false.
+ */
 typedef bool (*ItemUseFunction)(const Item *, struct Player *, struct World *);
-/** Callback signature for an item's attack action. */
+/**
+ * Callback signature for an item's attack action.
+ * @param item Item instance performing the attack, or NULL for the empty hand.
+ * @param player Player performing the attack.
+ * @param world World containing the target block.
+ * @param object Item registry used to create drops and access item data.
+ * @param drops List that receives dropped item entities.
+ * @return void.
+ */
 typedef void (*ItemAttackFunction)(const Item *, struct Player *, struct World *,
                                    const struct ItemObject *, List *);
 
