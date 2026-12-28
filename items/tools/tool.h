@@ -24,11 +24,11 @@ struct Tool {
 };
 
 /** Pickaxe wrapper whose Tool base must remain first. */
-typedef struct { Tool base; } Pickaxe;
+typedef struct { Tool base; /**< Base tool data; must remain the first field. */ } Pickaxe;
 /** Axe wrapper whose Tool base must remain first. */
-typedef struct { Tool base; } Axe;
+typedef struct { Tool base; /**< Base tool data; must remain the first field. */ } Axe;
 /** Shovel wrapper whose Tool base must remain first. */
-typedef struct { Tool base; } Shovel;
+typedef struct { Tool base; /**< Base tool data; must remain the first field. */ } Shovel;
 
 /**
  * Initializes a pickaxe with its item type, damage, durability, and effectiveness predicate.
@@ -59,6 +59,11 @@ void shovel_init(Shovel *shovel);
  */
 float tool_get_damage(const Tool *tool, BlockType block, float handDamage);
 
+/**
+ * Checks whether an item type identifies one of the supported tools.
+ * @param type Item type to check.
+ * @return true when the type is a tool; otherwise false.
+ */
 static inline bool item_type_is_tool(ItemType type)
 {
     return type >= ITEM_TYPE_PICKAXE && type < ITEM_TYPE_AMOUNT;
