@@ -4,6 +4,11 @@
 #include <string.h>
 #include <stdint.h>
 
+
+/**
+ * @brief Creates an empty dynamically allocated list for elements of the specified byte size and initializes its read/write lock. Returns a zero-initialized list if creation fails.
+ * @param elem_size Size in bytes of each element. @return An initialized List, or a zero-initialized List on failure.
+ */
 List list_create(size_t elem_size)
 {
     List list = {0};
@@ -43,12 +48,22 @@ List list_create(size_t elem_size)
 
 // READ LOCK
 
+
+/**
+ * @brief Acquires the list's read lock when the list and its lock are valid.
+ * @param list List whose read lock is acquired. @return void.
+ */
 void list_read_lock(const List *list)
 {
     if (list && list->lock)
         pthread_rwlock_rdlock(list->lock);
 }
 
+
+/**
+ * @brief Releases a read or write lock held by the calling thread when the list and its lock are valid.
+ * @param list List whose held lock is released. @return void.
+ */
 void list_read_unlock(const List *list)
 {
     if (list && list->lock)
@@ -57,12 +72,22 @@ void list_read_unlock(const List *list)
 
 // WRITE LOCK
 
+
+/**
+ * @brief Acquires the list's exclusive write lock when the list and its lock are valid.
+ * @param list List whose write lock is acquired. @return void.
+ */
 void list_write_lock(List *list)
 {
     if (list && list->lock)
         pthread_rwlock_wrlock(list->lock);
 }
 
+
+/**
+ * @brief Releases the list lock held by the calling thread when the list and its lock are valid.
+ * @param list List whose held lock is released. @return void.
+ */
 void list_write_unlock(List *list)
 {
     if (list && list->lock)
@@ -71,6 +96,11 @@ void list_write_unlock(List *list)
 
 // GET - caller must already hold a read or write lock.
 
+
+/**
+ * @brief Returns a pointer to the element at the requested index, or NULL when the list is invalid or the index is out of range. The caller must already hold a read or write lock.
+ * @param list List to read. @param index Zero-based element index. @return Pointer to the element, or NULL if unavailable.
+ */
 const void *list_get_locked(const List *list, size_t index)
 {
     if (!list || index >= list->count)
@@ -82,6 +112,11 @@ const void *list_get_locked(const List *list, size_t index)
 
 // ADD - caller must already hold write lock.
 
+
+/**
+ * @brief Appends a copy of one element, growing storage when needed. Returns true on success; the caller must already hold the write lock.
+ * @param list List to modify. @param item Element value to copy into the list. @return true on success, otherwise false.
+ */
 bool list_add_locked(List *list, const void *item)
 {
     if (!list || !item || !list->data)
@@ -119,6 +154,11 @@ bool list_add_locked(List *list, const void *item)
 
 // REMOVE - caller must already hold write lock.
 
+
+/**
+ * @brief Removes the element at the requested index and shifts later elements left. Returns true on success; the caller must already hold the write lock.
+ * @param list List to modify. @param index Zero-based element index to remove. @return true when removed, otherwise false.
+ */
 bool list_remove_locked(List *list, size_t index)
 {
     if (!list || index >= list->count)
@@ -144,6 +184,11 @@ bool list_remove_locked(List *list, size_t index)
 
 // Safe standalone operations.
 
+
+/**
+ * @brief Appends a copy of an element while holding the list write lock internally. Returns no value; allocation failure leaves the list unchanged.
+ * @param list List to modify. @param item Element value to copy into the list. @return void.
+ */
 void list_add(List *list, const void *item)
 {
     if (!list || !list->lock)
@@ -156,6 +201,11 @@ void list_add(List *list, const void *item)
     list_write_unlock(list);
 }
 
+
+/**
+ * @brief Removes the element at the requested index while holding the list write lock internally. Returns no value.
+ * @param list List to modify. @param index Zero-based element index to remove. @return void.
+ */
 void list_remove(List *list, size_t index)
 {
     if (!list || !list->lock)
@@ -170,6 +220,11 @@ void list_remove(List *list, size_t index)
 
 // DESTROY
 
+
+/**
+ * @brief Releases the list storage and lock, then resets the structure. All threads using the list must be stopped before this function is called.
+ * @param list List whose resources are released. @return void.
+ */
 void list_free(List *list)
 {
     if (!list || !list->lock)
