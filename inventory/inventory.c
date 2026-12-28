@@ -16,11 +16,21 @@ static unsigned int stack_max(ItemType type)
     return item_type_is_tool(type) ? 1 : ITEM_STACK_MAX;
 }
 
+/**
+ * @brief Creates an empty item stack.
+ * @return An ItemStack initialized to the empty state.
+ */
 static ItemStack empty_stack(void)
 {
     return (ItemStack){ .type = ITEM_TYPE_NONE, .amount = 0 };
 }
 
+/**
+ * @brief Exchanges the contents of two item stacks.
+ * @param a First stack to exchange.
+ * @param b Second stack to exchange.
+ * @return void.
+ */
 static void swap_stack(ItemStack *a, ItemStack *b)
 {
     ItemStack temporary = *a;
@@ -28,11 +38,22 @@ static void swap_stack(ItemStack *a, ItemStack *b)
     *b = temporary;
 }
 
+/**
+ * @brief Checks whether a stack is empty or invalid.
+ * @param stack Stack to inspect; may be NULL.
+ * @return true if the stack is empty or NULL, otherwise false.
+ */
 static bool stack_is_empty(const ItemStack *stack)
 {
     return !stack || stack->amount == 0 || stack->type == ITEM_TYPE_NONE;
 }
 
+/**
+ * @brief Initializes an inventory on its first creation.
+ * @param inventory Inventory to initialize.
+ * @param isFirstTime Whether this is the first initialization.
+ * @return void.
+ */
 void inventory_init(Inventory *inventory, bool isFirstTime)
 {
     if (!inventory || !isFirstTime)
@@ -48,6 +69,11 @@ void inventory_init(Inventory *inventory, bool isFirstTime)
     inventory->selectedSlot = 0;
 }
 
+/**
+ * @brief Gets the item type in the selected hotbar slot.
+ * @param inventory Inventory to inspect.
+ * @return Selected item type, or ITEM_TYPE_NONE for invalid input.
+ */
 ItemType inventory_get_selected_item(const Inventory *inventory)
 {
     if (!inventory || inventory->selectedSlot < 0 || inventory->selectedSlot >= INVENTORY_BAR_SIZE)
@@ -56,6 +82,12 @@ ItemType inventory_get_selected_item(const Inventory *inventory)
     return inventory->bar[inventory->selectedSlot].type;
 }
 
+/**
+ * @brief Selects a hotbar slot.
+ * @param inventory Inventory to update.
+ * @param slot Zero-based hotbar slot index.
+ * @return void.
+ */
 void inventory_select_hotbar(Inventory *inventory, int slot)
 {
     if (!inventory || slot < 0 || slot >= INVENTORY_BAR_SIZE)
@@ -64,6 +96,12 @@ void inventory_select_hotbar(Inventory *inventory, int slot)
     inventory->selectedSlot = slot;
 }
 
+/**
+ * @brief Moves the selected hotbar slot one position.
+ * @param inventory Inventory to update.
+ * @param direction Scroll direction; zero leaves the selection unchanged.
+ * @return void.
+ */
 void inventory_scroll_hotbar(Inventory *inventory, int direction)
 {
     if (!inventory || direction == 0)
@@ -77,6 +115,13 @@ void inventory_scroll_hotbar(Inventory *inventory, int direction)
     inventory->selectedSlot = next;
 }
 
+/**
+ * @brief Adds as many matching items as possible to an existing stack.
+ * @param stack Destination stack.
+ * @param type Item type to add.
+ * @param remaining Pointer to the amount still needing placement; updated on success.
+ * @return true if at least one item was added, otherwise false.
+ */
 static bool add_to_stack(ItemStack *stack, ItemType type, unsigned int *remaining)
 {
     if (!stack || !remaining || *remaining == 0 || stack->type != type || stack->amount >= stack_max(type))
@@ -89,6 +134,13 @@ static bool add_to_stack(ItemStack *stack, ItemType type, unsigned int *remainin
     return added > 0;
 }
 
+/**
+ * @brief Places items into an empty stack up to its stack limit.
+ * @param stack Destination stack.
+ * @param type Item type to place.
+ * @param remaining Pointer to the amount still needing placement; updated on success.
+ * @return true if at least one item was placed, otherwise false.
+ */
 static bool put_in_empty_stack(ItemStack *stack, ItemType type, unsigned int *remaining)
 {
     if (!stack || !remaining || *remaining == 0 || !stack_is_empty(stack))
@@ -102,6 +154,13 @@ static bool put_in_empty_stack(ItemStack *stack, ItemType type, unsigned int *re
     return added > 0;
 }
 
+/**
+ * @brief Adds an amount of an item to the inventory, rolling back if it cannot all fit.
+ * @param inventory Inventory to modify.
+ * @param type Item type to add.
+ * @param amount Number of items to add.
+ * @return true if the full amount was added, otherwise false.
+ */
 bool inventory_add_item(Inventory *inventory, ItemType type, unsigned int amount)
 {
     if (!inventory || type <= ITEM_TYPE_NONE || type >= ITEM_TYPE_AMOUNT || amount == 0)
@@ -130,6 +189,12 @@ bool inventory_add_item(Inventory *inventory, ItemType type, unsigned int amount
     return true;
 }
 
+/**
+ * @brief Consumes an amount from the selected hotbar stack.
+ * @param inventory Inventory to modify.
+ * @param amount Number of items to consume.
+ * @return true if the amount was consumed, otherwise false.
+ */
 bool inventory_consume_selected(Inventory *inventory, unsigned int amount)
 {
     if (!inventory || amount == 0 || inventory->selectedSlot < 0 || inventory->selectedSlot >= INVENTORY_BAR_SIZE)
@@ -146,6 +211,11 @@ bool inventory_consume_selected(Inventory *inventory, unsigned int amount)
     return true;
 }
 
+/**
+ * @brief Reduces the durability of the selected tool and removes it when it breaks.
+ * @param inventory Inventory containing the selected tool.
+ * @return void.
+ */
 void inventory_wear_selected_tool(Inventory *inventory)
 {
     if (!inventory || inventory->selectedSlot < 0 || inventory->selectedSlot >= INVENTORY_BAR_SIZE)
@@ -170,6 +240,11 @@ static bool move_to_empty(ItemStack *target, ItemStack *source)
     return true;
 }
 
+/**
+ * @brief Returns the cursor-held stack to storage or the hotbar when space is available.
+ * @param inventory Inventory whose cursor stack should be returned.
+ * @return void.
+ */
 void inventory_return_cursor(Inventory *inventory)
 {
     if (!inventory || stack_is_empty(&inventory->cursorStack))
@@ -190,6 +265,14 @@ void inventory_return_cursor(Inventory *inventory)
         inventory->cursorStack = empty_stack();
 }
 
+/**
+ * @brief Calculates the top-left position of the centered hotbar.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @param startX Receives the hotbar's left coordinate.
+ * @param y Receives the hotbar's top coordinate.
+ * @return void.
+ */
 static void hotbar_geometry(int screenWidth, int screenHeight, int *startX, int *y)
 {
     int width = INVENTORY_BAR_SIZE * SLOT_SIZE + (INVENTORY_BAR_SIZE - 1) * SLOT_GAP;
@@ -197,6 +280,14 @@ static void hotbar_geometry(int screenWidth, int screenHeight, int *startX, int 
     *y = screenHeight - SLOT_SIZE - 24;
 }
 
+/**
+ * @brief Calculates the top-left position of the centered storage grid.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @param startX Receives the grid's left coordinate.
+ * @param startY Receives the grid's top coordinate.
+ * @return void.
+ */
 static void storage_geometry(int screenWidth, int screenHeight, int *startX, int *startY)
 {
     int width = GRID_COLUMNS * SLOT_SIZE + (GRID_COLUMNS - 1) * SLOT_GAP;
@@ -205,6 +296,18 @@ static void storage_geometry(int screenWidth, int screenHeight, int *startX, int
     *startY = (screenHeight - height) / 2 - 22;
 }
 
+/**
+ * @brief Draws a filled rectangle using the supplied RGBA color.
+ * @param x Left coordinate.
+ * @param y Top coordinate.
+ * @param width Rectangle width.
+ * @param height Rectangle height.
+ * @param r Red color component.
+ * @param g Green color component.
+ * @param b Blue color component.
+ * @param a Alpha component.
+ * @return void.
+ */
 static void draw_rect(float x, float y, float width, float height, float r, float g, float b, float a)
 {
     glColor4f(r, g, b, a);
@@ -216,6 +319,15 @@ static void draw_rect(float x, float y, float width, float height, float r, floa
     glEnd();
 }
 
+/**
+ * @brief Draws an item icon using its texture or fallback color.
+ * @param itemObject Item object containing icon resources.
+ * @param type Item type whose icon should be drawn.
+ * @param x Left coordinate.
+ * @param y Top coordinate.
+ * @param size Icon width and height.
+ * @return void.
+ */
 static void draw_item_icon(const ItemObject *itemObject, ItemType type, float x, float y, float size)
 {
     if (type <= ITEM_TYPE_NONE || type >= ITEM_TYPE_AMOUNT)
@@ -248,6 +360,16 @@ static const unsigned char digit_rows[10][5] = {
     {7,4,7,1,7}, {7,4,7,5,7}, {7,1,1,1,1}, {7,5,7,5,7}, {7,5,7,1,7}
 };
 
+/**
+ * @brief Draws one 3-by-5 bitmap digit.
+ * @param digit Digit value from 0 through 9.
+ * @param x Left coordinate.
+ * @param y Top coordinate.
+ * @param r Red color component.
+ * @param g Green color component.
+ * @param b Blue color component.
+ * @return void.
+ */
 static void draw_digit(int digit, float x, float y, float r, float g, float b)
 {
     for (int row = 0; row < 5; row++)
@@ -273,6 +395,14 @@ static void draw_number(unsigned int value, float right, float bottom,
     } while (value > 0);
 }
 
+/**
+ * @brief Draws an item stack icon and its amount or tool durability.
+ * @param itemObject Item object containing icon resources.
+ * @param stack Stack to draw.
+ * @param x Left coordinate.
+ * @param y Top coordinate.
+ * @return void.
+ */
 static void draw_stack(
     const ItemObject *itemObject,
     const ItemStack *stack,
@@ -298,11 +428,28 @@ static void draw_stack(
     }
 }
 
+/**
+ * @brief Checks whether a mouse position lies inside an inventory slot.
+ * @param mouseX Mouse x coordinate.
+ * @param mouseY Mouse y coordinate.
+ * @param x Slot left coordinate.
+ * @param y Slot top coordinate.
+ * @return true if the point is inside the slot, otherwise false.
+ */
 static bool point_in_slot(int mouseX, int mouseY, int x, int y)
 {
     return mouseX >= x && mouseX < x + SLOT_SIZE && mouseY >= y && mouseY < y + SLOT_SIZE;
 }
 
+/**
+ * @brief Handles a mouse click on a hotbar or storage slot.
+ * @param inventory Inventory to update.
+ * @param mouseX Mouse x coordinate.
+ * @param mouseY Mouse y coordinate.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @return void.
+ */
 void inventory_handle_click(Inventory *inventory, int mouseX, int mouseY, int screenWidth, int screenHeight)
 {
     if (!inventory)
@@ -335,6 +482,17 @@ void inventory_handle_click(Inventory *inventory, int mouseX, int mouseY, int sc
     }
 }
 
+/**
+ * @brief Renders the hotbar and, when open, the storage inventory and cursor stack.
+ * @param inventory Inventory state to render.
+ * @param itemObject Item object containing icon resources.
+ * @param isOpen Whether the full inventory panel is visible.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @param mouseX Mouse x coordinate.
+ * @param mouseY Mouse y coordinate.
+ * @return void.
+ */
 void inventory_draw(
     const Inventory *inventory,
     const ItemObject *itemObject,
