@@ -28,6 +28,11 @@ static const char *const shovel_art[ICON_SIZE] = {
     "..SSS...........", ".SSS............", ".SS.............", "................"
 };
 
+/**
+ * Creates an OpenGL texture from the supplied 16-by-16 ASCII art and returns its handle.
+ * @param art 16-by-16 ASCII representation of the tool icon.
+ * @return The value produced by the operation.
+ */
 static GLuint create_icon(const char *const art[ICON_SIZE])
 {
     uint8_t pixels[ICON_SIZE][ICON_SIZE][4] = {0};
@@ -59,6 +64,13 @@ static GLuint create_icon(const char *const art[ICON_SIZE])
     return texture;
 }
 
+/**
+ * Registers a tool's Item base and attack callback, then creates its inventory icon.
+ * @param object Item registry that receives the tool.
+ * @param tool Tool instance to register.
+ * @param art 16-by-16 ASCII representation of the tool icon.
+ * @return The value produced by the operation.
+ */
 static bool register_tool(ItemObject *object, Tool *tool,
                           const char *const art[ICON_SIZE])
 {
@@ -70,6 +82,12 @@ static bool register_tool(ItemObject *object, Tool *tool,
     return true;
 }
 
+/**
+ * Initializes and registers the pickaxe, axe, and shovel instances.
+ * @param tools Storage for the concrete tool instances.
+ * @param object Item registry that receives the tool.
+ * @return The value produced by the operation.
+ */
 bool tool_object_init(ToolObject *tools, ItemObject *object)
 {
     if (!tools || !object)

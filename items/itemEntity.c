@@ -6,6 +6,16 @@
 
 #include <SDL2/SDL_opengl.h>
 
+/**
+ * Creates a dropped-item entity with its model, initial velocity, and physics settings.
+ * @param x World-space X coordinate.
+ * @param y World-space Y coordinate.
+ * @param z World-space Z coordinate.
+ * @param itemType Type of item represented by the entity.
+ * @param amount Number of items in the stack.
+ * @param itemObject Registry used to look up item models.
+ * @return The value produced by the operation.
+ */
 ItemEntity item_entity_create(
     float x,
     float y,
@@ -29,6 +39,11 @@ ItemEntity item_entity_create(
     return itemEntity;
 }
 
+/**
+ * Registers the update, gravity, and draw callbacks for item entities.
+ * @param entityObject Entity callback registry to initialize.
+ * @return void.
+ */
 void init_item_entity(EntityObject *entityObject)
 {
     init_entity_type(
@@ -41,6 +56,13 @@ void init_item_entity(EntityObject *entityObject)
     );
 }
 
+/**
+ * Updates a dropped item's physics, bounce behavior, and visual rotation.
+ * @param ptr Pointer to the item/entity data supplied by the callback system.
+ * @param world World in which the interaction takes place.
+ * @param dt Elapsed frame time in seconds.
+ * @return void.
+ */
 void item_entity_update(void *ptr, const World *world, float dt)
 {
     ItemEntity *itemEntity = ptr;
@@ -73,6 +95,11 @@ void item_entity_update(void *ptr, const World *world, float dt)
         itemEntity->rotationY -= 360.0f;
 }
 
+/**
+ * Renders an active dropped item at its world position.
+ * @param ptr Pointer to the item/entity data supplied by the callback system.
+ * @return void.
+ */
 void item_entity_draw(const void *ptr)
 {
     const ItemEntity *itemEntity = ptr;

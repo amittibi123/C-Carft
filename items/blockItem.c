@@ -5,6 +5,14 @@
 
 #include <math.h>
 
+/**
+ * Checks whether a block's unit-sized bounds overlap the player's bounding box.
+ * @param player Player performing the interaction.
+ * @param x World-space X coordinate.
+ * @param y World-space Y coordinate.
+ * @param z World-space Z coordinate.
+ * @return The value produced by the operation.
+ */
 static bool block_intersects_player(const Player *player, int x, int y, int z)
 {
     if (!player)
@@ -24,6 +32,13 @@ static bool block_intersects_player(const Player *player, int x, int y, int z)
     );
 }
 
+/**
+ * Places the block represented by an item at the adjacent raycast position when placement is valid.
+ * @param item Item being inspected or used.
+ * @param player Player performing the interaction.
+ * @param world World in which the interaction takes place.
+ * @return The result or value produced by the operation.
+ */
 bool block_item_use(const Item *item, Player *player, World *world)
 {
     if (!item || !player || !world)
@@ -49,6 +64,13 @@ bool block_item_use(const Item *item, Player *player, World *world)
     return world_set_block_at(world, x, y, z, blockItem->blockType);
 }
 
+/**
+ * Handles the attack callback for block items; block breaking is currently handled by the world interaction in main.
+ * @param item Item being inspected or used.
+ * @param player Player performing the interaction.
+ * @param world World in which the interaction takes place.
+ * @return void.
+ */
 void block_item_attack(const Item *item, Player *player, World *world)
 {
     /* Block breaking is handled by the world interaction in main for now. */
