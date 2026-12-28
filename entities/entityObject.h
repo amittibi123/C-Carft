@@ -5,37 +5,33 @@
 #include "../model/model.h"
 
 /**
- * @brief Stores entity object data.
+ * @brief Holds per-type entity callbacks and optional model references.
  */
 typedef struct {
-    void (*entity_update[ENTITY_TYPE_AMOUNT])(void *, const World *, float);
-    void (*entity_set_gravity[ENTITY_TYPE_AMOUNT])(void *, float);
-    void (*entity_enable_gravity[ENTITY_TYPE_AMOUNT])(void *, bool);
-    void (*entity_draw[ENTITY_TYPE_AMOUNT])(const void *);
+    void (*entity_update[ENTITY_TYPE_AMOUNT])(void *, const World *, float); /**< Update callback for each entity type. */
+    void (*entity_set_gravity[ENTITY_TYPE_AMOUNT])(void *, float); /**< Gravity-value callback for each entity type. */
+    void (*entity_enable_gravity[ENTITY_TYPE_AMOUNT])(void *, bool); /**< Gravity enablement callback for each entity type. */
+    void (*entity_draw[ENTITY_TYPE_AMOUNT])(const void *); /**< Draw callback for each entity type. */
 
-    /* Optional default model for each concrete EntityType. */
-    const Model *models[ENTITY_TYPE_AMOUNT];
+    const Model *models[ENTITY_TYPE_AMOUNT]; /**< Optional non-owned model pointer for each concrete entity type. */
 } EntityObject;
 
 /**
- * @brief Entity object init.
- * @param object Parameter used by entity object init.
- * @return No value.
+ * @brief Initializes all callback and model slots to NULL.
+ * @param object EntityObject whose slots are initialized.
+ * @return void.
  */
 void entity_object_init(EntityObject *object);
 
 /**
- * @brief Init entity type.
- * @param entityObject Parameter used by init entity type.
- * @param type Parameter used by init entity type.
- * @param entity_update Parameter used by init entity type.
- * @param float Parameter used by init entity type.
- * @param entity_set_gravity Parameter used by init entity type.
- * @param float Parameter used by init entity type.
- * @param entity_enable_gravity Parameter used by init entity type.
- * @param bool Parameter used by init entity type.
- * @param entity_draw Parameter used by init entity type.
- * @return No value.
+ * @brief Registers the callbacks used to operate on one concrete entity type.
+ * @param entityObject Dispatch table to update.
+ * @param type Concrete entity type to register; NONE and AMOUNT are invalid.
+ * @param entity_update Callback for updating an entity of this type.
+ * @param entity_set_gravity Callback for setting gravity on an entity of this type.
+ * @param entity_enable_gravity Callback for enabling or disabling gravity.
+ * @param entity_draw Callback for drawing an entity of this type.
+ * @return void.
  */
 void init_entity_type(
     EntityObject *entityObject,
@@ -47,43 +43,47 @@ void init_entity_type(
 );
 
 /**
- * @brief Entity object update.
- * @param object Parameter used by entity object update.
- * @param ptr Parameter used by entity object update.
- * @param world Parameter used by entity object update.
- * @param dt Parameter used by entity object update.
- * @return No value.
+ * @brief Calls the update callback registered for the supplied entity's type.
+ * @param object Dispatch table containing the callback.
+ * @param ptr Entity instance to update.
+ * @param world World passed to the update callback.
+ * @param dt Elapsed frame time in seconds.
+ * @return void.
  */
 void entity_object_update(EntityObject *object, void *ptr, const World *world, float dt);
+
 /**
- * @brief Entity object set gravity.
- * @param object Parameter used by entity object set gravity.
- * @param ptr Parameter used by entity object set gravity.
- * @param gravity Parameter used by entity object set gravity.
- * @return No value.
+ * @brief Calls the gravity setter registered for the supplied entity's type.
+ * @param object Dispatch table containing the callback.
+ * @param ptr Entity instance to modify.
+ * @param gravity New gravity acceleration magnitude.
+ * @return void.
  */
 void entity_object_set_gravity(EntityObject *object, void *ptr, float gravity);
+
 /**
- * @brief Entity object enable gravity.
- * @param object Parameter used by entity object enable gravity.
- * @param ptr Parameter used by entity object enable gravity.
- * @param enabled Parameter used by entity object enable gravity.
- * @return No value.
+ * @brief Calls the gravity enablement callback registered for the entity's type.
+ * @param object Dispatch table containing the callback.
+ * @param ptr Entity instance to modify.
+ * @param enabled True to enable gravity; false to disable it.
+ * @return void.
  */
 void entity_object_enable_gravity(EntityObject *object, void *ptr, bool enabled);
+
 /**
- * @brief Entity object set model.
- * @param object Parameter used by entity object set model.
- * @param type Parameter used by entity object set model.
- * @param model Parameter used by entity object set model.
- * @return No value.
+ * @brief Associates a non-owned model pointer with a concrete entity type.
+ * @param object Dispatch table and model registry to update.
+ * @param type Concrete entity type whose model slot is updated.
+ * @param model Model to associate, or NULL to clear the slot.
+ * @return void.
  */
 void entity_object_set_model(EntityObject *object, EntityType type, const Model *model);
+
 /**
- * @brief Entity object draw.
- * @param object Parameter used by entity object draw.
- * @param ptr Parameter used by entity object draw.
- * @return No value.
+ * @brief Draws an entity using its model when present, otherwise its registered draw callback.
+ * @param object Dispatch table and model registry.
+ * @param ptr Entity instance to draw.
+ * @return void.
  */
 void entity_object_draw(EntityObject *object, const void *ptr);
 

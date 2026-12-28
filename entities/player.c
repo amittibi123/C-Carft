@@ -21,6 +21,12 @@
 
 // -------------------- init -------------------
 
+
+/**
+ * @brief Registers the player update, gravity, and draw callbacks in the supplied entity dispatch table.
+ * @param entityObject: Dispatch table in which the player type is registered.
+ * @return void.
+ */
 void init_player(EntityObject *entityObject)
 {
     init_entity_type(
@@ -36,6 +42,15 @@ void init_player(EntityObject *entityObject)
 
 /* -------------------- Create -------------------- */
 
+
+/**
+ * @brief Creates a player at the supplied position, attaches the camera, initializes movement settings, and enables gravity.
+ * @param x: Initial player center X coordinate.
+ * @param y: Initial player center Y coordinate.
+ * @param z: Initial player center Z coordinate.
+ * @param cam: Camera followed by this player; may be NULL until later use.
+ * @return The initialized Player value.
+ */
 Player player_create(
     float x,
     float y,
@@ -81,6 +96,14 @@ Player player_create(
  * -1 = Left
  */
 
+
+/**
+ * @brief Sets horizontal player velocity from forward and right movement input, relative to camera yaw. Diagonal input is normalized.
+ * @param player: Player whose horizontal velocity is updated.
+ * @param forward: Forward/backward input, normally between -1 and 1.
+ * @param right: Right/left input, normally between -1 and 1.
+ * @return void.
+ */
 void player_move(
     Player *player,
     float forward,
@@ -142,6 +165,12 @@ void player_move(
 
 /* -------------------- Jump -------------------- */
 
+
+/**
+ * @brief Starts a jump when the player is grounded by setting the vertical velocity to the configured jump force.
+ * @param player: Player that may jump.
+ * @return void.
+ */
 void player_jump(Player *player)
 {
     if (!player)
@@ -159,6 +188,12 @@ void player_jump(Player *player)
 
 /* -------------------- Camera -------------------- */
 
+
+/**
+ * @brief Copies the player's position to its camera, applying the configured eye-height offset on Y.
+ * @param player: Player whose camera is synchronized.
+ * @return void.
+ */
 void player_update_camera(Player *player)
 {
     if (!player || !player->camera)
@@ -179,6 +214,14 @@ void player_update_camera(Player *player)
 }
 
 
+
+/**
+ * @brief Casts a ray from the camera along its viewing direction and records the first non-air block within the maximum distance.
+ * @param player: Player whose camera supplies the ray origin and direction and whose hit record is updated.
+ * @param world: World to query.
+ * @param max_distance: Maximum ray travel distance in world units.
+ * @return True if a solid block was hit; otherwise false.
+ */
 bool player_raycast(
     Player *player,
     const World *world,
@@ -286,6 +329,14 @@ bool player_raycast(
 /* -------------------- Update -------------------- */
 
 //overwrite
+
+/**
+ * @brief Processes player input, updates horizontal movement and jumping, advances entity physics, and synchronizes the camera.
+ * @param ptr: Pointer to the Player instance.
+ * @param world: World used for entity collision handling.
+ * @param dt: Elapsed frame time in seconds; non-positive values are ignored.
+ * @return void.
+ */
 void player_update(
     void *ptr,
     const World *world,
@@ -348,6 +399,13 @@ void player_update(
 }
 
 
+
+/**
+ * @brief Enables or disables player input. Disabling controls also clears horizontal velocity and the moving flag.
+ * @param player: Player whose controls are changed.
+ * @param enabled: True to accept player input; false to disable it.
+ * @return void.
+ */
 void player_set_controls_enabled(Player *player, bool enabled)
 {
     if (!player)
@@ -364,6 +422,12 @@ void player_set_controls_enabled(Player *player, bool enabled)
 
 /* -------------------- Render -------------------- */
 //Inherited
+
+/**
+ * @brief Draws the player's underlying entity representation.
+ * @param ptr: Pointer to the Player to draw.
+ * @return void.
+ */
 void player_draw(const void *ptr)
 {
     if (!ptr)

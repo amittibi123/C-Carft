@@ -13,6 +13,17 @@
 #define GROUND_CHECK_DISTANCE 0.02f
 /* -------------------- Create -------------------- */
 
+
+/**
+ * @brief Creates an entity with the supplied position and dimensions, zero velocity, default gravity, gravity disabled, and active state.
+ * @param x: Initial center position on the X axis.
+ * @param y: Initial center position on the Y axis.
+ * @param z: Initial center position on the Z axis.
+ * @param width: Entity width along X.
+ * @param height: Entity height along Y.
+ * @param depth: Entity depth along Z.
+ * @return The initialized Entity value.
+ */
 Entity entity_create(
     float x,
     float y,
@@ -48,6 +59,13 @@ Entity entity_create(
 
 /* -------------------- Gravity -------------------- */
 
+
+/**
+ * @brief Applies gravity to an active entity when gravity is enabled. A grounded entity moving downward has its vertical velocity cleared instead.
+ * @param entity: Entity whose vertical velocity may be updated.
+ * @param dt: Elapsed time in seconds.
+ * @return void.
+ */
 void entity_apply_gravity(Entity *entity, float dt)
 {
     if (!entity || !entity->isActive || !entity->useGravity)
@@ -68,6 +86,13 @@ void entity_apply_gravity(Entity *entity, float dt)
 }
 
 
+
+/**
+ * @brief Sets the entity's gravity acceleration when the pointer is valid and the value is non-negative.
+ * @param ptr: Pointer to the Entity to modify.
+ * @param gravity: Non-negative downward acceleration magnitude.
+ * @return void.
+ */
 void entity_set_gravity(void *ptr, float gravity)
 {
     Entity *entity = ptr;
@@ -78,6 +103,13 @@ void entity_set_gravity(void *ptr, float gravity)
 }
 
 
+
+/**
+ * @brief Enables or disables gravity for the specified entity.
+ * @param ptr: Pointer to the Entity to modify.
+ * @param enabled: True to enable gravity; false to disable it.
+ * @return void.
+ */
 void entity_enable_gravity(void *ptr, bool enabled)
 {
     Entity *entity = ptr;
@@ -103,6 +135,16 @@ void entity_enable_gravity(void *ptr, bool enabled)
  * The caller MUST hold the world's read lock.
  */
 
+
+/**
+ * @brief Tests whether the entity's axis-aligned bounding box intersects any non-air block at the supplied center position. The caller must hold the world's chunk-list read lock.
+ * @param entity: Entity providing the bounding-box dimensions.
+ * @param world: World to query.
+ * @param x: Candidate center X coordinate.
+ * @param y: Candidate center Y coordinate.
+ * @param z: Candidate center Z coordinate.
+ * @return True if a solid block overlaps the entity; otherwise false.
+ */
 static bool entity_collides_at_locked(
     const Entity *entity,
     const World *world,
@@ -204,6 +246,15 @@ enum {
  * Binary search is used to get close to the collision surface.
  */
 
+
+/**
+ * @brief Moves an entity along one axis in bounded increments, stopping at the closest safe position when a collision is found. The caller must hold the world's chunk-list read lock.
+ * @param entity: Entity to move.
+ * @param world: World used for collision checks.
+ * @param delta: Signed movement distance along the selected axis.
+ * @param axis: One of AXIS_X, AXIS_Y, or AXIS_Z.
+ * @return void.
+ */
 static void entity_move_axis_locked(
     Entity *entity,
     const World *world,
@@ -374,6 +425,13 @@ static void entity_move_axis_locked(
 /* -------------------- Update -------------------- */
 
 
+
+/**
+ * @brief Checks for a solid block immediately below the entity. The caller must hold the world's chunk-list read lock.
+ * @param entity: Entity whose support is checked.
+ * @param world: World to query.
+ * @return True if a block is found within the ground-check distance; otherwise false.
+ */
 static bool entity_has_ground_locked(
     const Entity *entity,
     const World *world
@@ -387,6 +445,14 @@ static bool entity_has_ground_locked(
     );
 }
 
+
+/**
+ * @brief Advances an active entity by applying gravity and movement. When a world is supplied, movement is resolved against blocks while holding the chunk-list read lock.
+ * @param ptr: Pointer to the Entity to update.
+ * @param world: World used for collision handling, or NULL for unrestricted movement.
+ * @param dt: Elapsed frame time in seconds; non-positive values are ignored.
+ * @return void.
+ */
 void entity_update(void *ptr, const World *world, float dt)
 {
     Entity *entity = ptr;
@@ -454,6 +520,12 @@ void entity_update(void *ptr, const World *world, float dt)
 
 /* -------------------- Render -------------------- */
 
+
+/**
+ * @brief Draws the active entity as an axis-aligned box using the current OpenGL model-view state.
+ * @param ptr: Pointer to the Entity to draw.
+ * @return void.
+ */
 void entity_draw(const void *ptr)
 {
     const Entity *entity = ptr;
