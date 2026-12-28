@@ -30,6 +30,7 @@ static const char *const shovel_art[ICON_SIZE] = {
 
 /**
  * Creates an OpenGL texture from the supplied 16-by-16 ASCII art and returns its handle.
+ * @param art 16-by-16 ASCII representation of the tool icon.
  * @return The value produced by the operation.
  */
 static GLuint create_icon(const char *const art[ICON_SIZE])
@@ -67,6 +68,7 @@ static GLuint create_icon(const char *const art[ICON_SIZE])
  * Registers a tool's Item base and attack callback, then creates its inventory icon.
  * @param object Item registry that receives the tool.
  * @param tool Tool instance to register.
+ * @param art 16-by-16 ASCII representation of the tool icon.
  * @return The value produced by the operation.
  */
 static bool register_tool(ItemObject *object, Tool *tool,
