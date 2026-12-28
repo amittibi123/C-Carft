@@ -16,7 +16,7 @@ typedef struct {
 } SaveEntry;
 
 /**
- * @brief Stores persistent world-generation, player-position, and inventory data for a save.
+ * @brief Stores world-generation settings, player position, and session-side inventory state associated with a save. The current metadata file format writes world settings and player position.
  */
 typedef struct {
     int seed;                 /* Seed used to generate the world terrain. */
@@ -26,10 +26,10 @@ typedef struct {
     float playerX;             /* Saved player X position in world coordinates. */
     float playerY;             /* Saved player Y position in world coordinates. */
     float playerZ;             /* Saved player Z position in world coordinates. */
-    bool hasInventory;         /* Whether inventory contains saved inventory state. */
-    Inventory inventory;       /* Complete inventory state used by the current save format. */
-    ItemStack bar[INVENTORY_BAR_SIZE]; /* Serialized hotbar stacks retained in the metadata structure. */
-    ItemStack slots[INVENTORY_STORAGE_SIZE]; /* Serialized storage slots retained in the metadata structure. */
+    bool hasInventory;         /* Whether the Inventory member has been populated by the current session. */
+    Inventory inventory;       /* Inventory snapshot held in memory by the session; save_write_meta does not currently serialize this member. */
+    ItemStack bar[INVENTORY_BAR_SIZE]; /* Additional hotbar stack storage retained in this structure; not currently written by save_write_meta. */
+    ItemStack slots[INVENTORY_STORAGE_SIZE]; /* Additional storage-slot data retained in this structure; not currently written by save_write_meta. */
 } SaveMeta;
 
 /**
