@@ -11,6 +11,7 @@ typedef struct World World;
 
 
 /* -------------------- Block Types -------------------- */
+/** Identifies a block material and its behavior. */
 
 /* Append new types just before BLOCK_TYPE_COUNT so old values stay stable. */
 typedef enum {
@@ -144,22 +145,22 @@ typedef enum {
 /* -------------------- Block -------------------- */
 
 /**
- * @brief Stores related data used by this module.
+ * @brief Stores a block's world position, dimensions, appearance, material, and durability.
  */
 typedef struct {
-    int x; /**< X field. */
-    int y; /**< Y field. */
-    int z; /**< Z field. */
+    int x; /**< Block center X coordinate in world space. */
+    int y; /**< Block center Y coordinate in world space. */
+    int z; /**< Block center Z coordinate in world space. */
 
-    float size; /**< Size field. */
+    float size; /**< Length of each block edge. */
 
-    float colorRed; /**< ColorRed field. */
-    float colorGreen; /**< ColorGreen field. */
-    float colorBlue; /**< ColorBlue field. */
+    float colorRed; /**< Red color component. */
+    float colorGreen; /**< Green color component. */
+    float colorBlue; /**< Blue color component. */
 
-    BlockType type; /**< Type field. */
+    BlockType type; /**< Material and behavior identifier. */
 
-    float durability; /**< Durability field. */
+    float durability; /**< Remaining durability value. */
 
 } Block;
 
@@ -240,7 +241,10 @@ bool block_type_is_collidable(BlockType type);
  */
 float block_type_health(BlockType type);
 
-/* Readable name, e.g. "STONE_BRICKS". */
+/** @brief Returns the readable name of a block type.
+ * @param type Block type to query.
+ * @return Pointer to the static name string.
+ */
 const char *block_type_name(BlockType type);
 
 
