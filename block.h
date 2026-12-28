@@ -11,6 +11,7 @@ typedef struct World World;
 
 
 /* -------------------- Block Types -------------------- */
+/** Identifies a block material and its behavior. */
 
 /* Append new types just before BLOCK_TYPE_COUNT so old values stay stable. */
 typedef enum {
@@ -143,20 +144,23 @@ typedef enum {
 
 /* -------------------- Block -------------------- */
 
+/**
+ * @brief Stores a block's world position, dimensions, appearance, material, and durability.
+ */
 typedef struct {
-    int x;
-    int y;
-    int z;
+    int x; /**< Block center X coordinate in world space. */
+    int y; /**< Block center Y coordinate in world space. */
+    int z; /**< Block center Z coordinate in world space. */
 
-    float size;
+    float size; /**< Length of each block edge. */
 
-    float colorRed;
-    float colorGreen;
-    float colorBlue;
+    float colorRed; /**< Red color component. */
+    float colorGreen; /**< Green color component. */
+    float colorBlue; /**< Blue color component. */
 
-    BlockType type;
+    BlockType type; /**< Material and behavior identifier. */
 
-    float durability;
+    float durability; /**< Remaining durability value. */
 
 } Block;
 
@@ -179,6 +183,17 @@ enum {
 
 /* -------------------- Block Creation -------------------- */
 
+/**
+ * @brief Block Create.
+ * @param x X input used by this function.
+ * @param y Y input used by this function.
+ * @param z Z input used by this function.
+ * @param size Size input used by this function.
+ * @param colorRed ColorRed input used by this function.
+ * @param colorGreen ColorGreen input used by this function.
+ * @param colorBlue ColorBlue input used by this function.
+ * @return Block result.
+ */
 Block block_create(
     int x,
     int y,
@@ -190,6 +205,15 @@ Block block_create(
 );
 
 
+/**
+ * @brief Block Create Typed.
+ * @param x X input used by this function.
+ * @param y Y input used by this function.
+ * @param z Z input used by this function.
+ * @param size Size input used by this function.
+ * @param type Type input used by this function.
+ * @return Block result.
+ */
 Block block_create_typed(
     int x,
     int y,
@@ -202,26 +226,61 @@ Block block_create_typed(
 /* -------------------- Type Queries -------------------- */
 
 /* False for air, water, lava and plants. Use this for player collision. */
+/**
+ * @brief Block Type Is Collidable.
+ * @param type Type input used by this function.
+ * @return bool result.
+ */
 bool block_type_is_collidable(BlockType type);
 
 /* How much damage it takes to break this block. */
+/**
+ * @brief Block Type Health.
+ * @param type Type input used by this function.
+ * @return float result.
+ */
 float block_type_health(BlockType type);
 
-/* Readable name, e.g. "STONE_BRICKS". */
+/** @brief Returns the readable name of a block type.
+ * @param type Block type to query.
+ * @return Pointer to the static name string.
+ */
 const char *block_type_name(BlockType type);
 
 
 /* -------------------- Item Rendering -------------------- */
 
 /* Atlas tile and color tint used for the inventory icon. */
+/**
+ * @brief Block Get Icon Info.
+ * @param type Type input used by this function.
+ * @param tile Tile input used by this function.
+ * @param tint Tint input used by this function.
+ * @return void.
+ */
 void block_get_icon_info(BlockType type, int *tile, float tint[3]);
 
 /* Textured block centered on the origin, for dropped items. */
+/**
+ * @brief Block Draw Item.
+ * @param type Type input used by this function.
+ * @param size Size input used by this function.
+ * @return void.
+ */
 void block_draw_item(BlockType type, float size);
 
 
 /* -------------------- Rendering -------------------- */
 
+/**
+ * @brief Block Get Visible Faces.
+ * @param world World input used by this function.
+ * @param x X input used by this function.
+ * @param y Y input used by this function.
+ * @param z Z input used by this function.
+ * @param frustum Frustum input used by this function.
+ * @return uint8_t result.
+ */
 uint8_t block_get_visible_faces(
     const World *world,
     const Block blocks[][CHANK_SIZE][CHANK_HIGHT],
@@ -232,6 +291,15 @@ uint8_t block_get_visible_faces(
 );
 
 
+/**
+ * @brief Block Drew.
+ * @param world World input used by this function.
+ * @param x X input used by this function.
+ * @param y Y input used by this function.
+ * @param z Z input used by this function.
+ * @param frustum Frustum input used by this function.
+ * @return void.
+ */
 void block_drew(
     const World *world,
     const Block blocks[][CHANK_SIZE][CHANK_HIGHT],
@@ -244,15 +312,31 @@ void block_drew(
 
 /* -------------------- Batch Rendering -------------------- */
 
+/**
+ * @brief Block Draw Begin.
+ * @return void.
+ */
 void block_draw_begin(void);
 
+/**
+ * @brief Block Draw End.
+ * @return void.
+ */
 void block_draw_end(void);
 
 
 /* -------------------- Statistics -------------------- */
 
+/**
+ * @brief Block Get Drawn Faces.
+ * @return int result.
+ */
 int block_get_drawn_faces(void);
 
+/**
+ * @brief Block Reset Drawn Faces.
+ * @return void.
+ */
 void block_reset_drawn_faces(void);
 
 #endif

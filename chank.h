@@ -7,6 +7,7 @@
 
 /**
  * @brief Stores a fixed-size section of the generated world.
+ * Blocks are indexed by local X, Z, then Y coordinates.
  */
 typedef struct {
     int startX; /**< World-space X coordinate of the chunk origin. */

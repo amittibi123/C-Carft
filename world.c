@@ -57,6 +57,11 @@ struct StorageState {
 
 /* -------------------- Utilities -------------------- */
 
+/**
+ * @brief Floor Div Chunk.
+ * @param pos Pos input used by this function.
+ * @return static int result.
+ */
 static int floor_div_chunk(float pos) {
     return (int)floorf(pos / (float)CHANK_SIZE);
 }
@@ -65,6 +70,11 @@ static int floor_div_chunk(float pos) {
 /*
  * Creates a directory and all missing parent directories.
  * For example: saves/world1/chunks
+ */
+/**
+ * @brief Ensure Directory Path.
+ * @param path Path input used by this function.
+ * @return static bool result.
  */
 static bool ensure_directory_path(const char *path) {
     if (!path || !path[0])
@@ -100,6 +110,11 @@ static bool ensure_directory_path(const char *path) {
 }
 
 
+/**
+ * @brief Ensure Cache Dir.
+ * @param world World input used by this function.
+ * @return static bool result.
+ */
 static bool ensure_cache_dir(const World *world) {
     if (!world || !world->dir[0])
         return false;
@@ -108,6 +123,16 @@ static bool ensure_cache_dir(const World *world) {
 }
 
 
+/**
+ * @brief Chunk Bin Path.
+ * @param world World input used by this function.
+ * @param buf Buf input used by this function.
+ * @param size Size input used by this function.
+ * @param startX StartX input used by this function.
+ * @param startY StartY input used by this function.
+ * @param startZ StartZ input used by this function.
+ * @return static bool result.
+ */
 static bool chunk_bin_path(
     const World *world,
     char *buf,
@@ -135,6 +160,12 @@ static bool chunk_bin_path(
 
 /* -------------------- Save Chunk -------------------- */
 
+/**
+ * @brief Chunk Save Bin.
+ * @param world World input used by this function.
+ * @param chunk Chunk input used by this function.
+ * @return static bool result.
+ */
 static bool chunk_save_bin(const World *world, const Chank *chunk) {
     if (!world || !chunk)
         return false;
@@ -189,6 +220,15 @@ static bool chunk_save_bin(const World *world, const Chank *chunk) {
 
 /* -------------------- Load Chunk -------------------- */
 
+/**
+ * @brief Chunk Load Bin.
+ * @param world World input used by this function.
+ * @param out_chunk Out Chunk input used by this function.
+ * @param startX StartX input used by this function.
+ * @param startY StartY input used by this function.
+ * @param startZ StartZ input used by this function.
+ * @return static bool result.
+ */
 static bool chunk_load_bin(
     const World *world,
     Chank *out_chunk,
@@ -263,6 +303,10 @@ static bool chunk_load_bin(
 
 /* -------------------- World -------------------- */
 
+/**
+ * @brief World Create.
+ * @return World result.
+ */
 World world_create(void) {
     World world = {0};
 
@@ -282,6 +326,12 @@ World world_create(void) {
 /*
  * Set the directory used by this world's chunk cache.
  * Call this before starting the storage thread.
+ */
+/**
+ * @brief World Set Directory.
+ * @param world World input used by this function.
+ * @param directory Directory input used by this function.
+ * @return bool result.
  */
 bool world_set_directory(World *world, const char *directory) {
     if (!world || !directory || !directory[0])
@@ -310,6 +360,12 @@ bool world_set_directory(World *world, const char *directory) {
 }
 
 
+/**
+ * @brief World Add Chunk.
+ * @param world World input used by this function.
+ * @param chunk Chunk input used by this function.
+ * @return void.
+ */
 void world_add_chunk(World *world, Chank chunk) {
     if (!world)
         return;
@@ -318,6 +374,14 @@ void world_add_chunk(World *world, Chank chunk) {
 }
 
 
+/**
+ * @brief World Has Chunk At.
+ * @param world World input used by this function.
+ * @param startX StartX input used by this function.
+ * @param startY StartY input used by this function.
+ * @param startZ StartZ input used by this function.
+ * @return bool result.
+ */
 bool world_has_chunk_at(
     const World *world,
     int startX,
@@ -354,6 +418,14 @@ bool world_has_chunk_at(
 }
 
 
+/**
+ * @brief Finds a block by world coordinates while the caller holds the chunk-list lock.
+ * @param world World containing the loaded chunks.
+ * @param x World-space X coordinate.
+ * @param y World-space Y coordinate.
+ * @param z World-space Z coordinate.
+ * @return Pointer to the matching block, or NULL when no loaded chunk contains it.
+ */
 Block *world_get_block_at_locked(
     World *world,
     int x,
@@ -391,6 +463,15 @@ Block *world_get_block_at_locked(
 }
 
 
+/**
+ * @brief World Set Block At.
+ * @param world World input used by this function.
+ * @param x X input used by this function.
+ * @param y Y input used by this function.
+ * @param z Z input used by this function.
+ * @param type Type input used by this function.
+ * @return bool result.
+ */
 bool world_set_block_at(
     World *world,
     int x,
@@ -426,6 +507,14 @@ bool world_set_block_at(
 
 /* -------------------- Remove Distant Chunks -------------------- */
 
+/**
+ * @brief Storage Remove Distant Chunks.
+ * @param world World input used by this function.
+ * @param cam_cx Cam Cx input used by this function.
+ * @param cam_cz Cam Cz input used by this function.
+ * @param keep_radius Keep Radius input used by this function.
+ * @return static void result.
+ */
 static void storage_remove_distant_chunks(
     World *world,
     int cam_cx,
@@ -536,6 +625,17 @@ static void storage_remove_distant_chunks(
 
 /* -------------------- Update Chunks -------------------- */
 
+/**
+ * @brief Storage Update Chunks.
+ * @param world World input used by this function.
+ * @param cam_x Cam X input used by this function.
+ * @param cam_z Cam Z input used by this function.
+ * @param render_radius Render Radius input used by this function.
+ * @param seed Seed input used by this function.
+ * @param scale Scale input used by this function.
+ * @param amplitude Amplitude input used by this function.
+ * @return static void result.
+ */
 static void storage_update_chunks(
     World *world,
     float cam_x,
@@ -671,6 +771,14 @@ static void *storage_thread(void *arg) {
 
 /* -------------------- Start Storage -------------------- */
 
+/**
+ * @brief World Storage Start.
+ * @param world World input used by this function.
+ * @param seed Seed input used by this function.
+ * @param scale Scale input used by this function.
+ * @param amplitude Amplitude input used by this function.
+ * @return bool result.
+ */
 bool world_storage_start(
     World *world,
     int seed,
@@ -726,6 +834,14 @@ bool world_storage_start(
 
 /* -------------------- Request Update -------------------- */
 
+/**
+ * @brief World Storage Request Update.
+ * @param world World input used by this function.
+ * @param cam_x Cam X input used by this function.
+ * @param cam_z Cam Z input used by this function.
+ * @param render_radius Render Radius input used by this function.
+ * @return void.
+ */
 void world_storage_request_update(
     World *world,
     float cam_x,
@@ -771,6 +887,11 @@ void world_storage_request_update(
 
 /* -------------------- Wait Until Idle -------------------- */
 
+/**
+ * @brief World Storage Wait.
+ * @param world World input used by this function.
+ * @return void.
+ */
 void world_storage_wait(World *world) {
     if (!world || !world->storage)
         return;
@@ -792,6 +913,11 @@ void world_storage_wait(World *world) {
 
 /* -------------------- Rendering -------------------- */
 
+/**
+ * @brief World Draw.
+ * @param world World input used by this function.
+ * @return void.
+ */
 void world_draw(const World *world) {
     if (!world)
         return;
@@ -829,6 +955,14 @@ void world_draw(const World *world) {
 }
 
 
+/**
+ * @brief World Has Block At Locked.
+ * @param world World input used by this function.
+ * @param x X input used by this function.
+ * @param y Y input used by this function.
+ * @param z Z input used by this function.
+ * @return bool result.
+ */
 bool world_has_block_at_locked(
     const World *world,
     int x,
@@ -866,6 +1000,11 @@ bool world_has_block_at_locked(
 
 /* -------------------- Stop & Free -------------------- */
 
+/**
+ * @brief World Free.
+ * @param world World input used by this function.
+ * @return void.
+ */
 void world_free(World *world) {
     if (!world)
         return;
