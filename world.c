@@ -418,6 +418,14 @@ bool world_has_chunk_at(
 }
 
 
+/**
+ * @brief Finds a block by world coordinates while the caller holds the chunk-list lock.
+ * @param world World containing the loaded chunks.
+ * @param x World-space X coordinate.
+ * @param y World-space Y coordinate.
+ * @param z World-space Z coordinate.
+ * @return Pointer to the matching block, or NULL when no loaded chunk contains it.
+ */
 Block *world_get_block_at_locked(
     World *world,
     int x,
