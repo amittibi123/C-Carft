@@ -16,6 +16,11 @@
 #define SAVE_DEFAULT_SCALE 25
 #define SAVE_DEFAULT_AMPLITUDE 20.0f
 
+
+/**
+ * @brief Writes a path formed from two path components into the output buffer. Returns true only when the complete path fits.
+ * @param out Destination path buffer. @param out_size Size of the destination buffer in bytes. @param a First path component. @param b Second path component. @return true if the complete path fits, otherwise false.
+ */
 static bool path_join(char *out, size_t out_size,
                       const char *a, const char *b)
 {
@@ -26,12 +31,22 @@ static bool path_join(char *out, size_t out_size,
     return written >= 0 && (size_t)written < out_size;
 }
 
+
+/**
+ * @brief Checks whether the supplied path currently identifies a directory.
+ * @param path Filesystem path to inspect. @return true if path is a directory, otherwise false.
+ */
 static bool directory_exists(const char *path)
 {
     struct stat st;
     return path && stat(path, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
+
+/**
+ * @brief Creates a directory, treating an already-existing directory as success.
+ * @param path Directory path to create. @return true if the directory exists after the call, otherwise false.
+ */
 static bool make_directory(const char *path)
 {
     if (mkdir(path, 0755) == 0)
@@ -41,6 +56,11 @@ static bool make_directory(const char *path)
     return false;
 }
 
+
+/**
+ * @brief Validates a save name and builds its save-folder and metadata-file paths. Returns false if validation or buffer construction fails.
+ * @param name Save name to validate. @param folder Output buffer for the save directory. @param folder_size Size of folder. @param meta Output buffer for the metadata file path. @param meta_size Size of meta. @return true if both paths were built, otherwise false.
+ */
 static bool save_paths(const char *name, char *folder, size_t folder_size,
                        char *meta, size_t meta_size)
 {
@@ -51,6 +71,11 @@ static bool save_paths(const char *name, char *folder, size_t folder_size,
     return path_join(meta, meta_size, folder, SAVE_META_FILE);
 }
 
+
+/**
+ * @brief Checks whether a character is permitted in a save name.
+ * @param c Character to validate. @return true if the character is allowed in a save name.
+ */
 bool save_name_char_is_valid(char c)
 {
     unsigned char uc = (unsigned char)c;
@@ -60,6 +85,11 @@ bool save_name_char_is_valid(char c)
            c == ' ' || c == '_' || c == '-';
 }
 
+
+/**
+ * @brief Validates a complete save name, including its length, boundary spaces, and allowed characters.
+ * @param name Save name to validate. @return true if the complete name is valid.
+ */
 bool save_name_is_valid(const char *name)
 {
     if (!name)
@@ -80,6 +110,11 @@ bool save_name_is_valid(const char *name)
     return true;
 }
 
+
+/**
+ * @brief Initializes save metadata with default generation settings, a timestamp-based seed, and the default player position.
+ * @param meta Metadata structure to initialize. @return void.
+ */
 void save_meta_defaults(SaveMeta *meta)
 {
     if (!meta)
@@ -94,6 +129,11 @@ void save_meta_defaults(SaveMeta *meta)
     meta->playerZ = 12.0f;
 }
 
+
+/**
+ * @brief Validates and writes save metadata through a temporary file before replacing the metadata file. Returns true on success.
+ * @param name Name of the save folder. @param meta Metadata values to write. @return true if metadata was written successfully, otherwise false.
+ */
 bool save_write_meta(const char *name, const SaveMeta *meta)
 {
     if (!meta || !save_name_is_valid(name) || meta->scale <= 0 ||
@@ -143,6 +183,11 @@ bool save_write_meta(const char *name, const SaveMeta *meta)
     return true;
 }
 
+
+/**
+ * @brief Loads and validates version 1 metadata from a save folder, assigning the output structure only after the complete record is valid.
+ * @param name Name of the save folder. @param meta Destination for the loaded metadata. @return true if valid metadata was loaded, otherwise false.
+ */
 bool save_load_meta(const char *name, SaveMeta *meta)
 {
     if (!meta || !save_name_is_valid(name))
@@ -184,6 +229,11 @@ bool save_load_meta(const char *name, SaveMeta *meta)
     return true;
 }
 
+
+/**
+ * @brief Creates a save folder, its chunks subfolder, and default metadata. Returns the corresponding save-creation status.
+ * @param name Name of the new save. @return A SaveCreateResult describing the outcome.
+ */
 SaveCreateResult save_create(const char *name)
 {
     if (!save_name_is_valid(name))
@@ -220,6 +270,11 @@ SaveCreateResult save_create(const char *name)
     return SAVE_CREATE_OK;
 }
 
+
+/**
+ * @brief Compares two save entries by name for alphabetical sorting.
+ * @param a First SaveEntry pointer. @param b Second SaveEntry pointer. @return Negative, zero, or positive according to the alphabetical name comparison.
+ */
 static int compare_save_entries(const void *a, const void *b)
 {
     const SaveEntry *left = (const SaveEntry *)a;
@@ -227,6 +282,11 @@ static int compare_save_entries(const void *a, const void *b)
     return strcmp(left->name, right->name);
 }
 
+
+/**
+ * @brief Writes up to max valid save entries into out, sorts them by name, and returns the number written.
+ * @param out Array receiving save entries. @param max Maximum number of entries to write. @return Number of entries written.
+ */
 int save_list(SaveEntry *out, int max)
 {
     if (!out || max <= 0)
@@ -263,6 +323,11 @@ int save_list(SaveEntry *out, int max)
     return count;
 }
 
+
+/**
+ * @brief Writes the chunks-directory path for a valid save name into out; clears the output when the name or resulting path is invalid.
+ * @param name Save name. @param out Destination buffer for the chunks path. @param out_size Size of out in bytes. @return void.
+ */
 void save_chunk_dir(const char *name, char *out, size_t out_size)
 {
     if (!out || out_size == 0)

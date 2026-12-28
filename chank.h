@@ -5,13 +5,27 @@
 #include "list.h"
 #include "config.h"
 
+/**
+ * @brief Stores a fixed-size section of the generated world.
+ */
 typedef struct {
-    int startX;
-    int startY;
-    int startZ;
-    Block blocks[CHANK_SIZE][CHANK_SIZE][CHANK_HIGHT];
+    int startX; /**< World-space X coordinate of the chunk origin. */
+    int startY; /**< World-space Y coordinate of the chunk origin. */
+    int startZ; /**< World-space Z coordinate of the chunk origin. */
+    Block blocks[CHANK_SIZE][CHANK_SIZE][CHANK_HIGHT]; /**< Blocks indexed by local X, Z, then Y. */
 } Chank;
 
+/**
+ * @brief Generates a chunk of terrain using seeded two-dimensional value noise.
+ * @param world World list parameter; currently unused by the generator.
+ * @param startX World-space X coordinate of the chunk origin.
+ * @param startY World-space Y coordinate of the chunk origin.
+ * @param startZ World-space Z coordinate of the chunk origin.
+ * @param seed Seed controlling deterministic terrain generation.
+ * @param scale Scale used to sample the noise field.
+ * @param amplitude Maximum height contribution from the noise value.
+ * @return The generated chunk by value.
+ */
 Chank chank_gen(List *world, int startX, int startY, int startZ, const int seed, const int scale, const float amplitude);
 
 #endif

@@ -33,6 +33,11 @@ static GLuint atlas_texture = 0;
 
 /* -------------------- Image Loading -------------------- */
 
+
+/**
+ * @brief Loads the texture atlas PNG, validates its dimensions, converts it to RGBA, flips its rows for OpenGL, and returns the allocated pixel buffer through out_pixels. Returns false on failure; the caller owns the returned buffer.
+ * @param out_pixels Receives the allocated RGBA pixel buffer on success. @return true on success, otherwise false.
+ */
 static bool load_atlas_pixels(
     unsigned char **out_pixels
 )
@@ -180,6 +185,11 @@ static bool load_atlas_pixels(
 
 /* -------------------- Initialization -------------------- */
 
+
+/**
+ * @brief Loads the atlas pixels and creates/configures the OpenGL atlas texture. Returns true when the texture is initialized or was already initialized.
+ * @return true if the atlas texture is ready, otherwise false.
+ */
 bool block_textures_init(void)
 {
     if (atlas_texture != 0)
@@ -307,6 +317,11 @@ bool block_textures_init(void)
 
 /* -------------------- Item Icons -------------------- */
 
+
+/**
+ * @brief Creates per-block OpenGL icon textures and calculates their average visible tint colors. Returns false if the inputs or atlas loading are invalid.
+ * @param icons Output array of OpenGL icon texture handles. @param colors Output array of average RGB values for each icon. @param count Number of block entries to process. @return true on success, otherwise false.
+ */
 bool block_textures_create_icons(
     GLuint icons[],
     float colors[][3],
@@ -396,6 +411,11 @@ bool block_textures_create_icons(
 
 /* -------------------- Bind -------------------- */
 
+
+/**
+ * @brief Enables the required texture and alpha-test state and binds the atlas texture when initialized.
+ * @return void.
+ */
 void block_textures_bind(void)
 {
     if (!atlas_texture)
@@ -416,6 +436,11 @@ void block_textures_bind(void)
 
 /* -------------------- Unbind -------------------- */
 
+
+/**
+ * @brief Unbinds the current 2D texture and disables the texture and alpha-test states.
+ * @return void.
+ */
 void block_textures_unbind(void)
 {
     glBindTexture(
@@ -430,6 +455,11 @@ void block_textures_unbind(void)
 
 /* -------------------- Cleanup -------------------- */
 
+
+/**
+ * @brief Deletes the atlas OpenGL texture when it exists and resets its stored handle.
+ * @return void.
+ */
 void block_textures_free(void)
 {
     if (atlas_texture) {
