@@ -151,11 +151,6 @@ bool model_create(Model *model, const ModelBlockInfo *blocks, size_t blockCount)
         destination->texturePath = copy_string(source->texturePath);
 
         if (source->texturePath && !destination->texturePath) {
-/**
- * @brief Releases all model textures and allocated memory, then resets the model.
- * @param model Model to destroy.
- * @return void.
- */
             model_destroy(model);
             return false;
         }
@@ -281,6 +276,11 @@ void model_draw(const Model *model)
     glColor4f(1, 1, 1, 1);
 }
 
+/**
+ * @brief Releases every block texture and owned texture path, frees the block array, and resets the model.
+ * @param model Model whose resources should be released; NULL is ignored.
+ * @return void.
+ */
 void model_destroy(Model *model)
 {
     if (!model)
