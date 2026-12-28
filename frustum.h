@@ -9,10 +9,8 @@
  * @brief Represents one plane of the view frustum using the equation ax + by + cz + d = 0.
  */
 typedef struct {
-    float a; /* X coefficient of the plane normal. */
-    float b; /* Y coefficient of the plane normal. */
-    float c; /* Z coefficient of the plane normal. */
-    float d; /* Plane distance term. */
+    /* a, b, and c are the X, Y, and Z normal coefficients; d is the plane distance term. */
+    float a, b, c, d;
 } FrustumPlane;
 
 /**
@@ -171,10 +169,6 @@ static inline Frustum frustum_from_gl(void)
 
     return f;
 }
-
-/*
- * Checks whether an AABB intersects the camera frustum.
- */
 
 /**
  * @brief Tests an axis-aligned bounding box against all six planes of a view frustum.
