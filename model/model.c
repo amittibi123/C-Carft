@@ -7,6 +7,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+/**
+ * @brief Creates a heap-allocated copy of a string.
+ * @param source Null-terminated source string; may be NULL.
+ * @return Pointer to the copied string, or NULL on failure or NULL input.
+ */
 static char *copy_string(const char *source)
 {
     if (!source)
@@ -19,6 +24,11 @@ static char *copy_string(const char *source)
     return copy;
 }
 
+/**
+ * @brief Loads an image file and creates an OpenGL RGBA texture.
+ * @param path Image file path.
+ * @return OpenGL texture handle, or 0 on failure.
+ */
 GLuint model_texture_load(const char *path)
 {
     if (!path || !*path)
@@ -88,12 +98,24 @@ GLuint model_texture_load(const char *path)
     return texture;
 }
 
+/**
+ * @brief Deletes an OpenGL texture when its handle is nonzero.
+ * @param texture Texture handle to delete.
+ * @return void.
+ */
 void model_texture_free(GLuint texture)
 {
     if (texture != 0)
         glDeleteTextures(1, &texture);
 }
 
+/**
+ * @brief Creates a model by copying block definitions and loading their textures.
+ * @param model Model to initialize.
+ * @param blocks Array of block definitions.
+ * @param blockCount Number of definitions in the array.
+ * @return true if the model was created, otherwise false.
+ */
 bool model_create(Model *model, const ModelBlockInfo *blocks, size_t blockCount)
 {
     if (!model || (blockCount > 0 && !blocks))
@@ -129,6 +151,11 @@ bool model_create(Model *model, const ModelBlockInfo *blocks, size_t blockCount)
         destination->texturePath = copy_string(source->texturePath);
 
         if (source->texturePath && !destination->texturePath) {
+/**
+ * @brief Releases all model textures and allocated memory, then resets the model.
+ * @param model Model to destroy.
+ * @return void.
+ */
             model_destroy(model);
             return false;
         }
@@ -145,6 +172,15 @@ bool model_create(Model *model, const ModelBlockInfo *blocks, size_t blockCount)
     return true;
 }
 
+/**
+ * @brief Creates a model containing one uniformly scaled cube.
+ * @param model Model to initialize.
+ * @param scale Uniform cube scale.
+ * @param red Red color component.
+ * @param green Green color component.
+ * @param blue Blue color component.
+ * @return true if the cube model was created, otherwise false.
+ */
 bool model_create_cube(Model *model, float scale, float red, float green, float blue)
 {
     ModelBlockInfo block = {
@@ -161,6 +197,10 @@ bool model_create_cube(Model *model, float scale, float red, float green, float 
     return model_create(model, &block, 1);
 }
 
+/**
+ * @brief Emits the six faces of a unit cube with texture coordinates.
+ * @return void.
+ */
 static void draw_textured_cube(void)
 {
     glBegin(GL_QUADS);
@@ -204,6 +244,11 @@ static void draw_textured_cube(void)
     glEnd();
 }
 
+/**
+ * @brief Renders every block in a model using its transform, color, and optional texture.
+ * @param model Model to render.
+ * @return void.
+ */
 void model_draw(const Model *model)
 {
     if (!model || !model->blocks)

@@ -11,29 +11,97 @@
 #define ITEM_STACK_MAX 64
 #define TOOL_DURABILITY 250   /* blocks a new tool can break */
 
+/** Represents a quantity of one item type in an inventory slot. */
 typedef struct {
-    ItemType type;
-    unsigned int amount;
-    int durability;           /* tools only */
+    ItemType type;            /**< Type of item stored in the stack. */
+    unsigned int amount;      /**< Number of items in the stack. */
+    int durability;           /**< Remaining durability; used for tools only. */
 } ItemStack;
 
+/** Stores the player's hotbar, storage slots, and currently held stack. */
 typedef struct {
-    ItemStack bar[INVENTORY_BAR_SIZE];
-    ItemStack slots[INVENTORY_STORAGE_SIZE];
-    ItemStack cursorStack;
-    int selectedSlot;
+    ItemStack bar[INVENTORY_BAR_SIZE];       /**< Items in the quick-access hotbar. */
+    ItemStack slots[INVENTORY_STORAGE_SIZE]; /**< Items in the main storage grid. */
+    ItemStack cursorStack;                   /**< Stack currently held by the inventory cursor. */
+    int selectedSlot;                        /**< Index of the selected hotbar slot. */
 } Inventory;
 
+/**
+ * @brief Initializes an inventory on its first creation.
+ * @param inventory Inventory to initialize.
+ * @param isFirstTime Whether this is the first initialization.
+ * @return void.
+ */
 void inventory_init(Inventory *inventory, bool isFirstTime);
+/**
+ * @brief Gets the item type in the selected hotbar slot.
+ * @param inventory Inventory to inspect.
+ * @return Selected item type, or ITEM_TYPE_NONE for invalid input.
+ */
 ItemType inventory_get_selected_item(const Inventory *inventory);
+/**
+ * @brief Selects a hotbar slot.
+ * @param inventory Inventory to update.
+ * @param slot Zero-based hotbar slot index.
+ * @return void.
+ */
 void inventory_select_hotbar(Inventory *inventory, int slot);
+/**
+ * @brief Moves the selected hotbar slot one position.
+ * @param inventory Inventory to update.
+ * @param direction Scroll direction; zero leaves the selection unchanged.
+ * @return void.
+ */
 void inventory_scroll_hotbar(Inventory *inventory, int direction);
+/**
+ * @brief Adds an amount of an item, rolling back if it cannot all fit.
+ * @param inventory Inventory to modify.
+ * @param type Item type to add.
+ * @param amount Number of items to add.
+ * @return true if the full amount was added, otherwise false.
+ */
 bool inventory_add_item(Inventory *inventory, ItemType type, unsigned int amount);
+/**
+ * @brief Consumes an amount from the selected hotbar stack.
+ * @param inventory Inventory to modify.
+ * @param amount Number of items to consume.
+ * @return true if consumed, otherwise false.
+ */
 bool inventory_consume_selected(Inventory *inventory, unsigned int amount);
 /* Call after breaking a block. Does nothing if no tool is selected. */
+/**
+ * @brief Reduces the selected tool's durability and removes it when it breaks.
+ * @param inventory Inventory containing the selected tool.
+ * @return void.
+ */
 void inventory_wear_selected_tool(Inventory *inventory);
+/**
+ * @brief Returns the cursor-held stack to storage or the hotbar when space is available.
+ * @param inventory Inventory whose cursor stack should be returned.
+ * @return void.
+ */
 void inventory_return_cursor(Inventory *inventory);
+/**
+ * @brief Handles a click on a hotbar or storage slot.
+ * @param inventory Inventory to update.
+ * @param mouseX Mouse x coordinate.
+ * @param mouseY Mouse y coordinate.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @return void.
+ */
 void inventory_handle_click(Inventory *inventory, int mouseX, int mouseY, int screenWidth, int screenHeight);
+/**
+ * @brief Renders the hotbar and optionally the full inventory panel.
+ * @param inventory Inventory state to render.
+ * @param itemObject Item icon resources.
+ * @param isOpen Whether the full inventory is visible.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @param mouseX Mouse x coordinate.
+ * @param mouseY Mouse y coordinate.
+ * @return void.
+ */
 void inventory_draw(
     const Inventory *inventory,
     const ItemObject *itemObject,
