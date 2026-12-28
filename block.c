@@ -206,6 +206,11 @@ static const BlockInfo block_info[BLOCK_TYPE_COUNT] = {
 };
 
 
+/**
+ * @brief Returns metadata for a block type, falling back to air for invalid values.
+ * @param type Block type to look up.
+ * @return Pointer to the matching static BlockInfo entry.
+ */
 static const BlockInfo *block_get_info(BlockType type)
 {
     if ((int)type < 0 || type >= BLOCK_TYPE_COUNT)
@@ -231,6 +236,11 @@ bool block_type_is_collidable(BlockType type)
 }
 
 
+/**
+ * @brief Returns the readable name of a block type.
+ * @param type Block type to query.
+ * @return Pointer to the static block-name string.
+ */
 const char *block_type_name(BlockType type)
 {
     return block_get_info(type)->name;
