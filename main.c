@@ -28,82 +28,283 @@
 #define CHUNK_RADIUS 7
 #define MOUSE_SENSITIVITY 0.15f
 
+/**
+ * @brief Holds application-wide resources and the state of the currently loaded gameplay session.
+ *
+ * Application resources live until shutdown, while session resources are created and released for each selected save.
+ * The world storage thread retains a pointer to the World member, and Player retains a pointer to the Camera member.
+ */
 typedef struct {
     /* ---- App: lives for the whole program ---- */
-    SDL_Window *win;
-    SDL_GLContext glContext;
-    bool running;              /* false = quit the program */
-
-    int windowWidth;           /* SDL window units (UI, mouse) */
-    int windowHeight;
-    int drawableWidth;         /* pixels (OpenGL) */
-    int drawableHeight;
-
-    /* ---- Session: lives while a save is loaded ---- */
-    char saveName[SAVE_NAME_MAX];
-    SaveMeta saveMeta;
-
-    Camera cam;
-    Player player;             /* holds a pointer to cam */
-    World world;               /* the storage thread holds a pointer to it */
-
-    EntityObject entityObject;
-    ItemObject itemObject;
-
-    Inventory inventory;
-    List itemEntities;
-    BreakState breaking;
-
-    bool inGame;               /* false = back to the main menu */
-    bool paused;
-    bool inventoryOpen;
-    bool mouseCaptured;
-
-    int mouseX;
-    int mouseY;
-
-    Uint64 lastCounter;
-    Uint32 fpsLastTime;
-    int fpsFrames;
-
-    /* What was initialized, so session_free knows what to release */
-    bool texturesReady;
-    bool itemsReady;
-    bool worldReady;
-    bool listReady;
+    SDL_Window *win;              /* SDL application window. */
+    SDL_GLContext glContext;      /* OpenGL context associated with win. */
+    bool running;                 /* Whether the application main loop should continue. */
+    int windowWidth;              /* Window width in SDL logical coordinates. */
+    int windowHeight;             /* Window height in SDL logical coordinates. */
+    int drawableWidth;            /* OpenGL drawable width in framebuffer pixels. */
+    int drawableHeight;           /* OpenGL drawable height in framebuffer pixels. */
+    char saveName[SAVE_NAME_MAX]; /* Name of the selected save directory. */
+    SaveMeta saveMeta;            /* Persistent metadata loaded from and written to the save. */
+    Camera cam;                   /* Camera position and orientation used for rendering. */
+    Player player;                /* Player state; its camera pointer refers to cam. */
+    World world;                  /* Loaded world; the storage thread retains a pointer to it. */
+    EntityObject entityObject;    /* Entity type registry and rendering/update operations. */
+    ItemObject itemObject;        /* Item type registry and item operations. */
+    Inventory inventory;          /* Player inventory and hotbar state. */
+    List itemEntities;            /* Thread-safe list storing ItemEntity values. */
+    BreakState breaking;          /* Current block-breaking progress and crack-render state. */
+    bool inGame;                  /* Whether the current gameplay session is active. */
+    bool paused;                  /* Whether the pause menu should be displayed. */
+    bool inventoryOpen;           /* Whether the inventory interface is open. */
+    bool mouseCaptured;           /* Whether relative mouse input controls the camera. */
+    int mouseX;                   /* Latest mouse cursor X coordinate in window units. */
+    int mouseY;                   /* Latest mouse cursor Y coordinate in window units. */
+    Uint64 lastCounter;           /* SDL performance-counter value from the previous frame. */
+    Uint32 fpsLastTime;           /* SDL tick time when the FPS counter was last reported. */
+    int fpsFrames;                /* Number of frames counted in the current FPS interval. */
+    bool texturesReady;           /* Whether block textures were successfully initialized. */
+    bool itemsReady;              /* Whether item-object resources were initialized. */
+    bool worldReady;              /* Whether the world was created and must be freed. */
+    bool listReady;               /* Whether itemEntities was successfully created. */
 } GameState;
 
 /* App */
+/**
+ * @brief Initializes SDL video, the application window, and the OpenGL context.
+ * @param gs Application state to initialize; must point to a valid GameState.
+ * @return true when SDL, the window, and the OpenGL context are ready; otherwise false.
+ */
+/**
+ * @brief Initializes SDL video, the application window, and the OpenGL context.
+ * @param gs Application state to initialize; must point to a valid GameState.
+ * @return true when SDL, the window, and the OpenGL context are ready; otherwise false.
+ */
 static bool app_init(GameState *gs);
+/**
+ * @brief Releases the application's OpenGL context, window, and SDL resources.
+ * @param gs Application state whose window and context are released.
+ * @return void. Clears the stored window and context handles and calls SDL_Quit.
+ */
+/**
+ * @brief Releases the application's OpenGL context, window, and SDL resources.
+ * @param gs Application state whose window and context are released.
+ * @return void. Clears the stored window and context handles and calls SDL_Quit.
+ */
 static void app_free(GameState *gs);
 
 /* Session */
+/**
+ * @brief Loads or initializes the selected save and creates all gameplay resources.
+ * @param gs Application state containing the selected save name and receiving session resources.
+ * @return true when the complete gameplay session is ready; otherwise false. A failed initialization may leave partial resources for session_free to release.
+ */
+/**
+ * @brief Loads or initializes the selected save and creates all gameplay resources.
+ * @param gs Application state containing the selected save name and receiving session resources.
+ * @return true when the complete gameplay session is ready; otherwise false. A failed initialization may leave partial resources for session_free to release.
+ */
 static bool session_init(GameState *gs);
+/**
+ * @brief Releases resources created for the current gameplay session.
+ * @param gs Application state containing the session resources and initialization flags.
+ * @return void. Stops and frees the world before releasing dependent session resources, then clears the readiness flags.
+ */
+/**
+ * @brief Releases resources created for the current gameplay session.
+ * @param gs Application state containing the session resources and initialization flags.
+ * @return void. Stops and frees the world before releasing dependent session resources, then clears the readiness flags.
+ */
 static void session_free(GameState *gs);
+/**
+ * @brief Copies the current player position and inventory into save metadata and writes it to disk.
+ * @param gs Active application state containing the player, inventory, save name, and metadata.
+ * @return void. Reports a metadata write failure to standard error.
+ */
+/**
+ * @brief Copies the current player position and inventory into save metadata and writes it to disk.
+ * @param gs Active application state containing the player, inventory, save name, and metadata.
+ * @return void. Reports a metadata write failure to standard error.
+ */
 static void session_save(GameState *gs);
 
 /* Loop */
+/**
+ * @brief Runs the gameplay frame loop while the application and current session remain active.
+ * @param gs Active application and session state used by event, update, render, and pause handling.
+ * @return void. Processes frames until the game or application is stopped.
+ */
+/**
+ * @brief Runs the gameplay frame loop while the application and current session remain active.
+ * @param gs Active application and session state used by event, update, render, and pause handling.
+ * @return void. Processes frames until the game or application is stopped.
+ */
 static void main_loop(GameState *gs);
+/**
+ * @brief Polls and dispatches pending SDL events for the active gameplay session.
+ * @param gs Active application state updated in response to window, keyboard, wheel, and mouse events.
+ * @return void. May update gameplay flags, camera orientation, inventory selection, or mouse capture.
+ */
+/**
+ * @brief Polls and dispatches pending SDL events for the active gameplay session.
+ * @param gs Active application state updated in response to window, keyboard, wheel, and mouse events.
+ * @return void. May update gameplay flags, camera orientation, inventory selection, or mouse capture.
+ */
 static void handle_events(GameState *gs);
+/**
+ * @brief Advances gameplay systems and requests world data around the camera.
+ * @param gs Active application and session state to update.
+ * @param dt Elapsed frame time in seconds.
+ * @return void. Updates entities, block breaking, dropped items, world streaming, and FPS statistics.
+ */
+/**
+ * @brief Advances gameplay systems and requests world data around the camera.
+ * @param gs Active application and session state to update.
+ * @param dt Elapsed frame time in seconds.
+ * @return void. Updates entities, block breaking, dropped items, world streaming, and FPS statistics.
+ */
 static void update(GameState *gs, float dt);
+/**
+ * @brief Renders the 3D world, breaking overlay, dropped items, and inventory interface.
+ * @param gs Active application and session state containing the renderable resources and UI state.
+ * @return void. Issues OpenGL draw commands for the current frame.
+ */
+/**
+ * @brief Renders the 3D world, breaking overlay, dropped items, and inventory interface.
+ * @param gs Active application and session state containing the renderable resources and UI state.
+ * @return void. Issues OpenGL draw commands for the current frame.
+ */
 static void render(GameState *gs);
+/**
+ * @brief Displays the pause menu and applies the user's resume or quit choice.
+ * @param gs Active application state whose pause, game, mouse, and timing fields are updated.
+ * @return void. Resumes gameplay or marks the current session as stopped.
+ */
+/**
+ * @brief Displays the pause menu and applies the user's resume or quit choice.
+ * @param gs Active application state whose pause, game, mouse, and timing fields are updated.
+ * @return void. Resumes gameplay or marks the current session as stopped.
+ */
 static void handle_pause(GameState *gs);
 
 /* Helpers */
+/**
+ * @brief Displays the main menu and lets the user select or create a save.
+ * @param gs Application state whose window dimensions and saveName buffer are used by the menu.
+ * @return true when a save was selected or created; false when the menu was exited.
+ */
+/**
+ * @brief Displays the main menu and lets the user select or create a save.
+ * @param gs Application state whose window dimensions and saveName buffer are used by the menu.
+ * @return true when a save was selected or created; false when the menu was exited.
+ */
 static bool run_main_menu(GameState *gs);
+/**
+ * @brief Refreshes logical and drawable window dimensions and rebuilds the OpenGL projection.
+ * @param gs Application state containing the SDL window and receiving the updated dimensions.
+ * @return void. Updates the OpenGL viewport and camera perspective.
+ */
+/**
+ * @brief Refreshes logical and drawable window dimensions and rebuilds the OpenGL projection.
+ * @param gs Application state containing the SDL window and receiving the updated dimensions.
+ * @return void. Updates the OpenGL viewport and camera perspective.
+ */
 static void refresh_viewport(GameState *gs);
+/**
+ * @brief Enables or disables relative mouse mode and records the capture state.
+ * @param gs Application state whose mouseCaptured field is updated.
+ * @param captured true to capture the mouse; false to release it.
+ * @return void. Also updates SDL relative mouse mode.
+ */
+/**
+ * @brief Enables or disables relative mouse mode and records the capture state.
+ * @param gs Application state whose mouseCaptured field is updated.
+ * @param captured true to capture the mouse; false to release it.
+ * @return void. Also updates SDL relative mouse mode.
+ */
 static void set_mouse_captured(GameState *gs, bool captured);
+/**
+ * @brief Handles a gameplay key press, including pause, inventory, mouse capture, and hotbar controls.
+ * @param gs Active application and session state affected by the key.
+ * @param key SDL key code to process.
+ * @return void. Applies the matching gameplay action, if any.
+ */
+/**
+ * @brief Handles a gameplay key press, including pause, inventory, mouse capture, and hotbar controls.
+ * @param gs Active application and session state affected by the key.
+ * @param key SDL key code to process.
+ * @return void. Applies the matching gameplay action, if any.
+ */
 static void handle_key(GameState *gs, SDL_Keycode key);
+/**
+ * @brief Handles a mouse-button press for inventory interaction or item use.
+ * @param gs Active application and session state used by the interaction.
+ * @param button SDL mouse-button event containing the button and cursor coordinates.
+ * @return void. Updates the inventory or uses the currently selected item when permitted.
+ */
+/**
+ * @brief Handles a mouse-button press for inventory interaction or item use.
+ * @param gs Active application and session state used by the interaction.
+ * @param button SDL mouse-button event containing the button and cursor coordinates.
+ * @return void. Updates the inventory or uses the currently selected item when permitted.
+ */
 static void handle_mouse_button(GameState *gs, const SDL_MouseButtonEvent *button);
+/**
+ * @brief Updates block-breaking progress while the player is holding the left mouse button.
+ * @param gs Active application and session state containing the player, world, inventory, and breaking state.
+ * @param dt Elapsed frame time in seconds.
+ * @return void. Resets breaking when interaction is unavailable; otherwise applies completed attacks and tool wear.
+ */
+/**
+ * @brief Updates block-breaking progress while the player is holding the left mouse button.
+ * @param gs Active application and session state containing the player, world, inventory, and breaking state.
+ * @param dt Elapsed frame time in seconds.
+ * @return void. Resets breaking when interaction is unavailable; otherwise applies completed attacks and tool wear.
+ */
 static void update_breaking(GameState *gs, float dt);
+/**
+ * @brief Updates dropped-item entities and collects items that are close enough to the player.
+ * @param gs Active application and session state containing the item list, world, player, and inventory.
+ * @param dt Elapsed frame time in seconds.
+ * @return void. Holds the item-list write lock while updating and removing collected entries.
+ */
+/**
+ * @brief Updates dropped-item entities and collects items that are close enough to the player.
+ * @param gs Active application and session state containing the item list, world, player, and inventory.
+ * @param dt Elapsed frame time in seconds.
+ * @return void. Holds the item-list write lock while updating and removing collected entries.
+ */
 static void update_dropped_items(GameState *gs, float dt);
+/**
+ * @brief Draws all currently stored dropped-item entities.
+ * @param gs Active application and session state containing the item list and entity renderer.
+ * @return void. Holds the item-list read lock while traversing and drawing the entries.
+ */
+/**
+ * @brief Draws all currently stored dropped-item entities.
+ * @param gs Active application and session state containing the item list and entity renderer.
+ * @return void. Holds the item-list read lock while traversing and drawing the entries.
+ */
 static void draw_dropped_items(GameState *gs);
+/**
+ * @brief Counts rendered frames and updates the window title and console statistics once per second.
+ * @param gs Active application state containing the window and FPS counters.
+ * @return void. Resets the frame counter after reporting the measured FPS and player position.
+ */
+/**
+ * @brief Counts rendered frames and updates the window title and console statistics once per second.
+ * @param gs Active application state containing the window and FPS counters.
+ * @return void. Resets the frame counter after reporting the measured FPS and player position.
+ */
 static void update_fps(GameState *gs);
 
 /* ==================================================================== */
 /*                                 main                                 */
 /* ==================================================================== */
 
+/**
+ * @brief Starts the application, runs the main menu and selected gameplay sessions, and shuts down SDL.
+ * @return 0 when the application exits normally; 1 when application or session initialization fails.
+ */
 int main(void)
 {
     srand((unsigned int)time(NULL));
