@@ -8,6 +8,11 @@
 
 /* -------------------- Hash -------------------- */
 
+
+/**
+ * @brief Produces a deterministic pseudo-random value in the range [0, 1] from two integer coordinates and a seed.
+ * @param x First integer coordinate. @param y Second integer coordinate. @param seed Deterministic noise seed. @return A pseudo-random float in [0, 1].
+ */
 static float hash2D(int x, int y, int seed)
 {
     int n = x * 374761393
@@ -20,6 +25,11 @@ static float hash2D(int x, int y, int seed)
         / (float)0x7fffffff;
 }
 
+
+/**
+ * @brief Produces a deterministic integer hash for a world-space X/Z position and seed.
+ * @param x World-space X coordinate. @param z World-space Z coordinate. @param seed Deterministic generation seed. @return A deterministic unsigned hash value.
+ */
 static unsigned int structure_hash(int x, int z, int seed)
 {
     unsigned int h = (unsigned int)seed;
@@ -34,12 +44,22 @@ static unsigned int structure_hash(int x, int z, int seed)
 
 /* -------------------- Noise Utilities -------------------- */
 
+
+/**
+ * @brief Applies cubic smooth interpolation to a normalized interpolation value.
+ * @param t Interpolation factor, normally in [0, 1]. @return The smoothed interpolation factor.
+ */
 static float smoothstep(float t)
 {
     return t * t * (3.0f - 2.0f * t);
 }
 
 
+
+/**
+ * @brief Linearly interpolates between two values using the supplied interpolation factor.
+ * @param a Start value. @param b End value. @param t Interpolation factor. @return The interpolated value.
+ */
 static float lerp(float a, float b, float t)
 {
     return a + (b - a) * t;
@@ -48,6 +68,11 @@ static float lerp(float a, float b, float t)
 
 /* -------------------- Value Noise -------------------- */
 
+
+/**
+ * @brief Samples smooth two-dimensional value noise at floating-point coordinates using the supplied seed.
+ * @param x X coordinate in noise space. @param y Y coordinate in noise space. @param seed Deterministic noise seed. @return The interpolated noise value.
+ */
 static float value_noise_2d(
     float x,
     float y,
@@ -81,6 +106,11 @@ static float value_noise_2d(
 
 /* -------------------- Chunk Generation -------------------- */
 
+
+/**
+ * @brief Generates and returns a chunk of terrain from its world origin and the supplied noise parameters. The world list parameter is currently unused.
+ * @param world World list parameter (currently unused). @param startX Chunk origin on the X axis. @param startY Chunk origin on the Y axis. @param startZ Chunk origin on the Z axis. @param seed Terrain-generation seed. @param scale Noise coordinate scale. @param amplitude Maximum terrain-height contribution. @return The generated Chank value.
+ */
 Chank chank_gen(
     List *world,
     int startX,
