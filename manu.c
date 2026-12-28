@@ -11,17 +11,24 @@
 #define BUTTON_W 390.0f
 #define BUTTON_H 58.0f
 
+/**
+ * @brief Identifies the screen currently displayed by the world-selection menu.
+ */
 typedef enum {
-    MENU_MAIN,
-    MENU_SELECT_WORLD,
-    MENU_CREATE_WORLD
+    MENU_MAIN,          /* Main menu with create, select, and quit actions. */
+    MENU_SELECT_WORLD,  /* Existing-save selection screen. */
+    MENU_CREATE_WORLD   /* New-save name entry screen. */
 } MenuScreen;
 
+/**
+ * @brief Stores one character and its seven-row, five-bit bitmap representation.
+ */
 typedef struct {
-    char c;
-    unsigned char rows[7];
+    char c;                  /* Character represented by this glyph. */
+    unsigned char rows[7];  /* Seven 5-bit rows; a set bit draws one pixel. */
 } Glyph;
 
+/** Bitmap glyphs used by the menu's built-in pixel font. */
 static const Glyph FONT[] = {
     {'A',{14,17,17,31,17,17,17}}, {'B',{30,17,17,30,17,17,30}},
     {'C',{14,17,16,16,16,17,14}}, {'D',{30,17,17,17,17,17,30}},
@@ -47,6 +54,11 @@ static const Glyph FONT[] = {
     {'?',{14,17,1,2,4,0,4}}, {'\'',{12,12,4,0,0,0,0}}
 };
 
+/**
+ * @brief Finds the bitmap rows for a character in the built-in menu font.
+ * @param c Character to look up; lowercase ASCII letters are converted to uppercase.
+ * @return Pointer to the glyph's seven bitmap rows, or NULL when the character is unsupported.
+ */
 static const unsigned char *glyph_rows(char c)
 {
     if (c >= 'a' && c <= 'z')
@@ -59,6 +71,17 @@ static const unsigned char *glyph_rows(char c)
     return NULL;
 }
 
+/**
+ * @brief Draws a filled axis-aligned rectangle using the supplied RGB color.
+ * @param x Left edge in menu coordinates.
+ * @param y Top edge in menu coordinates.
+ * @param w Rectangle width in menu coordinates.
+ * @param h Rectangle height in menu coordinates.
+ * @param r Red color component in the OpenGL color range.
+ * @param g Green color component in the OpenGL color range.
+ * @param b Blue color component in the OpenGL color range.
+ * @return void. Emits OpenGL immediate-mode geometry.
+ */
 static void draw_rect(float x, float y, float w, float h,
                       float r, float g, float b)
 {
@@ -71,6 +94,14 @@ static void draw_rect(float x, float y, float w, float h,
     glEnd();
 }
 
+/**
+ * @brief Draws a string using the menu's built-in bitmap font.
+ * @param x Left position of the text in menu coordinates.
+ * @param y Top position of the text in menu coordinates.
+ * @param scale Width and height of each bitmap pixel in menu coordinates.
+ * @param text Null-terminated text to draw; unsupported characters are skipped.
+ * @return void. Emits OpenGL geometry when text is not NULL.
+ */
 static void draw_text(float x, float y, float scale, const char *text)
 {
     if (!text)
@@ -105,12 +136,26 @@ static void draw_text(float x, float y, float scale, const char *text)
     glEnd();
 }
 
+/**
+ * @brief Calculates the horizontal width occupied by a string in the bitmap font.
+ * @param text Null-terminated string to measure; NULL is treated as an empty string.
+ * @param scale Width multiplier for each bitmap-font unit.
+ * @return Calculated text width in menu coordinates.
+ */
 static float text_width(const char *text, float scale)
 {
     size_t len = text ? strlen(text) : 0;
     return len ? ((float)len * 6.0f - 1.0f) * scale : 0.0f;
 }
 
+/**
+ * @brief Draws bitmap text centered horizontally around a given X coordinate.
+ * @param center_x Horizontal center position in menu coordinates.
+ * @param y Top position of the text in menu coordinates.
+ * @param scale Bitmap pixel size in menu coordinates.
+ * @param text Null-terminated string to draw.
+ * @return void. Delegates rendering to draw_text.
+ */
 static void draw_centered_text(float center_x, float y, float scale,
                                const char *text)
 {
@@ -118,12 +163,31 @@ static void draw_centered_text(float center_x, float y, float scale,
               y, scale, text);
 }
 
+/**
+ * @brief Tests whether a mouse coordinate lies inside or on the edge of a rectangle.
+ * @param x Rectangle left edge.
+ * @param y Rectangle top edge.
+ * @param w Rectangle width.
+ * @param h Rectangle height.
+ * @param mx Mouse X coordinate.
+ * @param my Mouse Y coordinate.
+ * @return true when the mouse coordinate is within the rectangle; otherwise false.
+ */
 static bool inside(float x, float y, float w, float h, int mx, int my)
 {
     return (float)mx >= x && (float)mx <= x + w &&
            (float)my >= y && (float)my <= y + h;
 }
 
+/**
+ * @brief Draws a centered menu button and determines whether the mouse is hovering over it.
+ * @param center_x Horizontal center of the button.
+ * @param y Top edge of the button.
+ * @param label Text displayed inside the button.
+ * @param mx Current mouse X coordinate.
+ * @param my Current mouse Y coordinate.
+ * @return true when the mouse is over the button; otherwise false.
+ */
 static bool draw_button(float center_x, float y, const char *label,
                         int mx, int my)
 {
@@ -139,6 +203,12 @@ static bool draw_button(float center_x, float y, const char *label,
     return hover;
 }
 
+/**
+ * @brief Clears the menu frame and draws its subtle pixel-grid background.
+ * @param width Menu viewport width in pixels.
+ * @param height Menu viewport height in pixels.
+ * @return void. Emits OpenGL clear and line-drawing commands.
+ */
 static void draw_background(int width, int height)
 {
     glClearColor(0.035f, 0.055f, 0.09f, 1.0f);
@@ -158,6 +228,14 @@ static void draw_background(int width, int height)
     glEnd();
 }
 
+/**
+ * @brief Reloads the available save list and resets selection and scrolling to the first entry.
+ * @param worlds Destination array for save entries; must hold MENU_MAX_WORLDS entries.
+ * @param count Receives the number of valid saves returned by save_list.
+ * @param selected Receives the selected index, or -1 when no saves exist.
+ * @param scroll Receives the initial scroll offset of zero.
+ * @return void. Replaces the current world-list state through the output parameters.
+ */
 static void refresh_worlds(SaveEntry *worlds, int *count,
                            int *selected, int *scroll)
 {
@@ -169,6 +247,13 @@ static void refresh_worlds(SaveEntry *worlds, int *count,
     *scroll = 0;
 }
 
+/**
+ * @brief Appends allowed ASCII save-name characters while preserving destination termination and capacity.
+ * @param destination Null-terminated destination buffer to append to.
+ * @param capacity Total destination buffer capacity in bytes.
+ * @param text Null-terminated input text whose allowed characters are appended.
+ * @return void. Ignores characters outside the save-name character set and stops when the buffer is full.
+ */
 static void append_text(char *destination, size_t capacity,
                         const char *text)
 {
@@ -182,6 +267,15 @@ static void append_text(char *destination, size_t capacity,
     }
 }
 
+/**
+ * @brief Runs the main menu, allowing the user to create a world, select an existing world, or quit.
+ * @param window SDL window used for input and rendering; must not be NULL.
+ * @param width Initial window width in pixels; refreshed from the window while the menu runs.
+ * @param height Initial window height in pixels; refreshed from the window while the menu runs.
+ * @param selected_save Output buffer receiving the selected or newly created save name.
+ * @param selected_save_size Capacity of selected_save in bytes; must be greater than zero.
+ * @return true when a world is selected or created; false when the menu is exited or required arguments are invalid.
+ */
 bool menu_run(SDL_Window *window, int width, int height,
               char *selected_save, size_t selected_save_size)
 {
@@ -482,6 +576,13 @@ bool menu_run(SDL_Window *window, int width, int height,
     return chosen;
 }
 
+/**
+ * @brief Runs the pause menu and waits for the user to resume gameplay or quit the session.
+ * @param window SDL window used for input and rendering; must not be NULL.
+ * @param width Initial window width in pixels; refreshed from the window while the menu runs.
+ * @param height Initial window height in pixels; refreshed from the window while the menu runs.
+ * @return true when gameplay should resume; false when the user chooses to quit or window is NULL.
+ */
 bool pase_manu_run(SDL_Window *window, int width, int height)
 {
     if (!window)
