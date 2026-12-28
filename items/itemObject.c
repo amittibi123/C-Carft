@@ -179,13 +179,6 @@ float item_object_get_damage(const ItemObject *object, ItemType type, BlockType 
 
     /* Downcast: Item -> Tool, safe because Item is Tool's first field */
     if (item_type_is_tool(type) && object->items[type])
-/**
- * Returns tool damage when the tool is effective against the block, otherwise hand damage.
- * @param items Value used by tool get damage.
- * @param block Block type being tested or damaged.
- * @param HAND_DAMAGE Value used by tool get damage.
- * @return The value produced by the operation.
- */
         return tool_get_damage((const Tool *)object->items[type], block, HAND_DAMAGE);
 
     return object->damage[type];
