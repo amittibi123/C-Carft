@@ -13,5 +13,15 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-    - name: make
+  
+    - name: Install dependencies  
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          build-essential \
+          libsdl2-dev \
+          libsdl2-image-dev \
+          libgl1-mesa-dev
+  
+    - name: Build
       run: make
