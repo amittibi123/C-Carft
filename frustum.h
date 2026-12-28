@@ -5,27 +5,42 @@
 #include <stdbool.h>
 #include <math.h>
 
+/**
+ * @brief Represents one plane of the view frustum using the equation ax + by + cz + d = 0.
+ */
 typedef struct {
+    /* a, b, and c are the X, Y, and Z normal coefficients; d is the plane distance term. */
     float a, b, c, d;
 } FrustumPlane;
 
+/**
+ * @brief Stores the camera position and six normalized clipping planes of the view frustum.
+ */
 typedef struct Frustum {
-    float cam_x;
-    float cam_y;
-    float cam_z;
+    float cam_x; /* Camera X position in world coordinates. */
+    float cam_y; /* Camera Y position in world coordinates. */
+    float cam_z; /* Camera Z position in world coordinates. */
 
-    FrustumPlane planes[6];
+    FrustumPlane planes[6]; /* Left, right, bottom, top, near, and far clipping planes. */
 } Frustum;
 
+/**
+ * @brief Indices used to access the six planes in Frustum. The order matches the clip-plane extraction code.
+ */
 enum {
-    FRUSTUM_LEFT = 0,
-    FRUSTUM_RIGHT,
-    FRUSTUM_BOTTOM,
-    FRUSTUM_TOP,
-    FRUSTUM_NEAR,
-    FRUSTUM_FAR
+    FRUSTUM_LEFT = 0, /* Left clipping plane. */
+    FRUSTUM_RIGHT,    /* Right clipping plane. */
+    FRUSTUM_BOTTOM,   /* Bottom clipping plane. */
+    FRUSTUM_TOP,      /* Top clipping plane. */
+    FRUSTUM_NEAR,     /* Near clipping plane. */
+    FRUSTUM_FAR       /* Far clipping plane. */
 };
 
+/**
+ * @brief Normalizes a frustum plane so its normal vector has unit length.
+ * @param p Plane to normalize; must point to a writable FrustumPlane.
+ * @return void. Leaves a zero-normal plane unchanged.
+ */
 static inline void frustum_normalize(FrustumPlane *p)
 {
     float len = sqrtf(
@@ -43,6 +58,10 @@ static inline void frustum_normalize(FrustumPlane *p)
     p->d /= len;
 }
 
+/**
+ * @brief Extracts the camera position and six clipping planes from the current OpenGL matrices.
+ * @return Frustum containing the extracted camera position and normalized clipping planes. Reads GL_PROJECTION_MATRIX and GL_MODELVIEW_MATRIX from the active OpenGL context.
+ */
 static inline Frustum frustum_from_gl(void)
 {
     Frustum f = {0};
@@ -151,10 +170,17 @@ static inline Frustum frustum_from_gl(void)
     return f;
 }
 
-/*
- * Checks whether an AABB intersects the camera frustum.
+/**
+ * @brief Tests an axis-aligned bounding box against all six planes of a view frustum.
+ * @param f Frustum used for visibility testing; must point to a valid Frustum.
+ * @param min_x Minimum X coordinate of the box in world space.
+ * @param min_y Minimum Y coordinate of the box in world space.
+ * @param min_z Minimum Z coordinate of the box in world space.
+ * @param max_x Maximum X coordinate of the box in world space.
+ * @param max_y Maximum Y coordinate of the box in world space.
+ * @param max_z Maximum Z coordinate of the box in world space.
+ * @return true when the box is not completely outside any frustum plane; otherwise false.
  */
-
 static inline bool frustum_box_visible(
     const Frustum *f,
     float min_x,
