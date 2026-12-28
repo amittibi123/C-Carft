@@ -12,25 +12,51 @@
 
 typedef struct Tool Tool;
 
+/** Shared tool data and behavior inherited by concrete tool types. */
 struct Tool {
-    Item base;                  /* inherits Item, must be first */
+    Item base; /**< Base item; must remain the first field for safe upcasts. */
 
-    float damage;               /* per second, on the right blocks */
-    int maxDurability;          /* not used yet */
+    float damage; /**< Damage per second against effective block types. */
+    int maxDurability; /**< Maximum durability; currently not consumed by gameplay. */
 
     /* "virtual" method: each tool type sets its own */
-    bool (*isEffective)(BlockType block);
+    bool (*isEffective)(BlockType block); /**< Predicate identifying blocks this tool handles effectively. */
 };
 
+/** Pickaxe wrapper whose Tool base must remain first. */
 typedef struct { Tool base; } Pickaxe;
+/** Axe wrapper whose Tool base must remain first. */
 typedef struct { Tool base; } Axe;
+/** Shovel wrapper whose Tool base must remain first. */
 typedef struct { Tool base; } Shovel;
 
+/**
+ * Initializes a pickaxe with its item type, damage, durability, and effectiveness predicate.
+ * @param pickaxe Pickaxe instance to initialize.
+ * @return void.
+ */
 void pickaxe_init(Pickaxe *pickaxe);
+/**
+ * Initializes an axe with its item type, damage, durability, and effectiveness predicate.
+ * @param axe Axe instance to initialize.
+ * @return void.
+ */
 void axe_init(Axe *axe);
+/**
+ * Initializes a shovel with its item type, damage, durability, and effectiveness predicate.
+ * @param shovel Shovel instance to initialize.
+ * @return void.
+ */
 void shovel_init(Shovel *shovel);
 
 /* On the wrong block a tool is only as good as the hand */
+/**
+ * Returns tool damage when the tool is effective against the block, otherwise hand damage.
+ * @param tool Tool whose damage and effectiveness are queried.
+ * @param block Block type being tested or damaged.
+ * @param handDamage Fallback damage used when the tool is not effective.
+ * @return The value produced by the operation.
+ */
 float tool_get_damage(const Tool *tool, BlockType block, float handDamage);
 
 static inline bool item_type_is_tool(ItemType type)
