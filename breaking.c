@@ -9,6 +9,11 @@
 
 /* Alpha of each pixel says when it cracks: high = early, 0 = never.
    The pattern is built from a fixed seed, so it is the same every time. */
+/**
+ * @brief Builds the deterministic RGBA pixel pattern used by the crack overlay.
+ * @param pixels Output buffer receiving the crack texture pixels.
+ * @return void.
+ */
 static void build_crack_pixels(uint8_t pixels[CRACK_SIZE][CRACK_SIZE][4])
 {
     static const int dirs[8][2] = {
@@ -49,6 +54,10 @@ static void build_crack_pixels(uint8_t pixels[CRACK_SIZE][CRACK_SIZE][4])
     }
 }
 
+/** @brief Creates the crack texture and initializes the breaking state.
+ * @param state State object to initialize.
+ * @return true on success; false if texture creation fails.
+ */
 bool breaking_init(BreakState *state)
 {
     uint8_t pixels[CRACK_SIZE][CRACK_SIZE][4];
@@ -69,6 +78,10 @@ bool breaking_init(BreakState *state)
     return true;
 }
 
+/** @brief Releases the crack texture and clears the breaking state.
+ * @param state State object to release.
+ * @return void.
+ */
 void breaking_free(BreakState *state)
 {
     if (state->crackTexture)
@@ -77,6 +90,10 @@ void breaking_free(BreakState *state)
     memset(state, 0, sizeof(*state));
 }
 
+/** @brief Cancels current break progress and resets the cooldown.
+ * @param state Breaking state to reset.
+ * @return void.
+ */
 void breaking_reset(BreakState *state)
 {
     state->active = false;
@@ -84,6 +101,16 @@ void breaking_reset(BreakState *state)
     state->cooldown = 0.0f;
 }
 
+/** @brief Advances breaking progress and reports when the targeted block is broken.
+ * @param state Current breaking state.
+ * @param player Player used to perform the reach raycast.
+ * @param world World queried by the raycast.
+ * @param items Item definitions used to calculate damage.
+ * @param heldItem Item currently held by the player.
+ * @param dt Frame duration in seconds.
+ * @param broken Receives hit information when the block is broken.
+ * @return true when a block has been broken; otherwise false.
+ */
 bool breaking_update(BreakState *state, Player *player, World *world,
                      const ItemObject *items, ItemType heldItem,
                      float dt, RaycastHit *broken)
@@ -124,6 +151,10 @@ bool breaking_update(BreakState *state, Player *player, World *world,
     return true;
 }
 
+/** @brief Draws the crack overlay on the block currently being broken.
+ * @param state Breaking state containing target and texture information.
+ * @return void.
+ */
 void breaking_draw(const BreakState *state)
 {
     if (!state->active)
