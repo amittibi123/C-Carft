@@ -2,6 +2,11 @@
 #include <math.h>
 /* -------------------- Projection -------------------- */
 
+
+/**
+ * @brief Configures the OpenGL perspective projection using the supplied field of view, viewport aspect ratio, and clipping planes.
+ * @param fovy_deg Vertical field of view in degrees. @param aspect Viewport width-to-height ratio. @param znear Near clipping-plane distance. @param zfar Far clipping-plane distance. @return void.
+ */
 void camera_set_perspective(double fovy_deg, double aspect, double znear, double zfar)
 {
     double top = znear * tan(fovy_deg * 0.5 * 3.14159265358979323846 / 180.0);
@@ -13,6 +18,11 @@ void camera_set_perspective(double fovy_deg, double aspect, double znear, double
 
 /* -------------------- Camera -------------------- */
 
+
+/**
+ * @brief Resets the model-view matrix and applies the camera rotations and translation.
+ * @param cam Camera whose orientation and position are applied. @return void.
+ */
 void camera_apply(const Camera *cam)
 {
     glLoadIdentity();
@@ -26,6 +36,11 @@ void camera_apply(const Camera *cam)
 
 /* -------------------- Camera Movement -------------------- */
 
+
+/**
+ * @brief Updates the camera position from the current keyboard state and elapsed frame time.
+ * @param cam Camera to move. @param dt Elapsed time in seconds. @return void.
+ */
 void camera_update(Camera *cam, float dt)
 {
     const Uint8 *keys = SDL_GetKeyboardState(NULL);
@@ -87,6 +102,11 @@ void camera_update(Camera *cam, float dt)
 
 /* -------------------- Crosshair -------------------- */
 
+
+/**
+ * @brief Draws a crosshair at the center of the screen using normalized-device coordinates and the supplied color and line width.
+ * @param size_ndc Half-size of each crosshair arm in normalized-device coordinates. @param r Red color component. @param g Green color component. @param b Blue color component. @param line_width OpenGL line width. @return void.
+ */
 void draw_center_crosshair(
     float size_ndc,
     float r,
