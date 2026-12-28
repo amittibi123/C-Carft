@@ -108,10 +108,6 @@ static float value_noise_2d(
 
 
 /**
- * @brief Generates and returns a chunk of terrain from its world origin and the supplied noise parameters. The world list parameter is currently unused.
- * @param world World list parameter (currently unused). @param startX Chunk origin on the X axis. @param startY Chunk origin on the Y axis. @param startZ Chunk origin on the Z axis. @param seed Terrain-generation seed. @param scale Noise coordinate scale. @param amplitude Maximum terrain-height contribution. @return The generated Chank value.
- */
-/**
  * @brief Chank Gen.
  * @param world World input used by this function.
  * @param startX StartX input used by this function.
