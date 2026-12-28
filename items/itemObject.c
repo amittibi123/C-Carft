@@ -15,6 +15,14 @@ _Static_assert(
 /* Average color of each icon, filled by item_object_init. */
 static float item_colors[ITEM_TYPE_AMOUNT][3];
 
+/**
+ * Stores an item and its use and attack callbacks in the item registry.
+ * @param object Item registry that owns item data, models, and callbacks.
+ * @param item Item being inspected or used.
+ * @param useFunction Callback invoked when the item is used.
+ * @param attackFunction Callback invoked when the item attacks.
+ * @return The result or value produced by the operation.
+ */
 bool item_object_register(
     ItemObject *object,
     Item *item,
@@ -31,6 +39,11 @@ bool item_object_register(
     return true;
 }
 
+/**
+ * Initializes item storage, block-item models and icons, and all tool instances.
+ * @param object Item registry that owns item data, models, and callbacks.
+ * @return The result or value produced by the operation.
+ */
 bool item_object_init(ItemObject *object)
 {
     if (!object)
@@ -98,6 +111,11 @@ bool item_object_init(ItemObject *object)
     return true;
 }
 
+/**
+ * Releases item models and inventory textures owned by the item registry.
+ * @param object Item registry that owns item data, models, and callbacks.
+ * @return void.
+ */
 void item_object_free(ItemObject *object)
 {
     if (!object)
@@ -110,6 +128,14 @@ void item_object_free(ItemObject *object)
     }
 }
 
+/**
+ * Runs the registered use callback for a valid item type.
+ * @param object Item registry that owns item data, models, and callbacks.
+ * @param type Item type to create, validate, or look up.
+ * @param player Player performing the interaction.
+ * @param world World in which the interaction takes place.
+ * @return The result or value produced by the operation.
+ */
 bool item_object_use(ItemObject *object, ItemType type, struct Player *player, struct World *world)
 {
     if (!object || type <= ITEM_TYPE_NONE || type >= ITEM_TYPE_AMOUNT || !object->use[type])
@@ -121,6 +147,15 @@ bool item_object_use(ItemObject *object, ItemType type, struct Player *player, s
     return object->use[type](object->items[type], player, world);
 }
 
+/**
+ * Runs the registered attack callback for a valid item type.
+ * @param object Item registry that owns item data, models, and callbacks.
+ * @param type Item type to create, validate, or look up.
+ * @param player Player performing the interaction.
+ * @param world World in which the interaction takes place.
+ * @param drops List that receives dropped item entities.
+ * @return void.
+ */
 void item_object_attack(ItemObject *object, ItemType type, struct Player *player,
                         struct World *world, List *drops)
 {
@@ -130,6 +165,13 @@ void item_object_attack(ItemObject *object, ItemType type, struct Player *player
     object->attack[type](object->items[type], player, world, object, drops);
 }
 
+/**
+ * Returns the damage for an item, applying tool effectiveness rules when the item is a tool.
+ * @param object Item registry that owns item data, models, and callbacks.
+ * @param type Item type to create, validate, or look up.
+ * @param block Block type being tested or damaged.
+ * @return The result or value produced by the operation.
+ */
 float item_object_get_damage(const ItemObject *object, ItemType type, BlockType block)
 {
     if (!object || type < ITEM_TYPE_NONE || type >= ITEM_TYPE_AMOUNT)
@@ -137,11 +179,23 @@ float item_object_get_damage(const ItemObject *object, ItemType type, BlockType 
 
     /* Downcast: Item -> Tool, safe because Item is Tool's first field */
     if (item_type_is_tool(type) && object->items[type])
+/**
+ * Returns tool damage when the tool is effective against the block, otherwise hand damage.
+ * @param items Value used by tool get damage.
+ * @param block Block type being tested or damaged.
+ * @param HAND_DAMAGE Value used by tool get damage.
+ * @return The value produced by the operation.
+ */
         return tool_get_damage((const Tool *)object->items[type], block, HAND_DAMAGE);
 
     return object->damage[type];
 }
 
+/**
+ * Converts a non-air block type to its matching item type.
+ * @param blockType Value used by item object item from block.
+ * @return The result or value produced by the operation.
+ */
 ItemType item_object_item_from_block(BlockType blockType)
 {
     if (blockType <= BLOCK_AIR || blockType >= BLOCK_TYPE_COUNT)
@@ -150,6 +204,11 @@ ItemType item_object_item_from_block(BlockType blockType)
     return (ItemType)blockType;
 }
 
+/**
+ * Converts a block item type to its block type; non-block items map to air.
+ * @param itemType Type of item represented by the entity.
+ * @return The result or value produced by the operation.
+ */
 BlockType item_object_block_from_item(ItemType itemType)
 {
     if (itemType <= ITEM_TYPE_NONE || (int)itemType >= (int)BLOCK_TYPE_COUNT)
@@ -165,6 +224,12 @@ const Model *item_object_get_model(const ItemObject *object, ItemType type)
     return &object->models[type];
 }
 
+/**
+ * Returns the inventory texture handle associated with a valid item type.
+ * @param object Item registry that owns item data, models, and callbacks.
+ * @param type Item type to create, validate, or look up.
+ * @return The result or value produced by the operation.
+ */
 GLuint item_object_get_icon(const ItemObject *object, ItemType type)
 {
     if (!object || type <= ITEM_TYPE_NONE || type >= ITEM_TYPE_AMOUNT)
@@ -172,6 +237,14 @@ GLuint item_object_get_icon(const ItemObject *object, ItemType type)
     return object->inventoryTextures[type];
 }
 
+/**
+ * Writes the average icon color for an item type to the supplied output values.
+ * @param type Item type to create, validate, or look up.
+ * @param red Output pointer for the red color component.
+ * @param green Output pointer for the green color component.
+ * @param blue Output pointer for the blue color component.
+ * @return void.
+ */
 void item_object_get_icon_color(ItemType type, float *red, float *green, float *blue)
 {
     if (type <= ITEM_TYPE_NONE || type >= ITEM_TYPE_AMOUNT) {
