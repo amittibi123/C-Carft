@@ -1,6 +1,14 @@
 #include "tool.h"
 
 /* The "constructor" of the parent class */
+/**
+ * Initializes the shared Tool fields and its embedded Item base.
+ * @param tool Tool whose damage and effectiveness are queried.
+ * @param type Item type to create, validate, or look up.
+ * @param damage Value used by tool init.
+ * @param maxDurability Value used by tool init.
+ * @return void.
+ */
 static void tool_init(Tool *tool, ItemType type, float damage,
                       int maxDurability, bool (*isEffective)(BlockType))
 {
@@ -10,6 +18,13 @@ static void tool_init(Tool *tool, ItemType type, float damage,
     tool->isEffective = isEffective;
 }
 
+/**
+ * Returns tool damage when the tool is effective against the block, otherwise hand damage.
+ * @param tool Tool whose damage and effectiveness are queried.
+ * @param block Block type being tested or damaged.
+ * @param handDamage Fallback damage used when the tool is not effective.
+ * @return The value produced by the operation.
+ */
 float tool_get_damage(const Tool *tool, BlockType block, float handDamage)
 {
     if (tool && tool->isEffective && tool->isEffective(block))
@@ -20,6 +35,11 @@ float tool_get_damage(const Tool *tool, BlockType block, float handDamage)
 
 /* -------------------- Pickaxe -------------------- */
 
+/**
+ * Checks whether the block belongs to the pickaxe's effective material set.
+ * @param block Block type being tested or damaged.
+ * @return The result or value produced by the operation.
+ */
 static bool pickaxe_is_effective(BlockType block)
 {
     switch (block) {
@@ -56,6 +76,11 @@ static bool pickaxe_is_effective(BlockType block)
     }
 }
 
+/**
+ * Initializes a pickaxe with its item type, damage, durability, and effectiveness predicate.
+ * @param pickaxe Pickaxe instance to initialize.
+ * @return void.
+ */
 void pickaxe_init(Pickaxe *pickaxe)
 {
     tool_init(&pickaxe->base, ITEM_TYPE_PICKAXE, 25.0f, 250,
@@ -64,6 +89,11 @@ void pickaxe_init(Pickaxe *pickaxe)
 
 /* -------------------- Axe -------------------- */
 
+/**
+ * Checks whether the block belongs to the axe's effective material set.
+ * @param block Block type being tested or damaged.
+ * @return The result or value produced by the operation.
+ */
 static bool axe_is_effective(BlockType block)
 {
     switch (block) {
@@ -86,6 +116,11 @@ static bool axe_is_effective(BlockType block)
     }
 }
 
+/**
+ * Initializes an axe with its item type, damage, durability, and effectiveness predicate.
+ * @param axe Axe instance to initialize.
+ * @return void.
+ */
 void axe_init(Axe *axe)
 {
     tool_init(&axe->base, ITEM_TYPE_AXE, 25.0f, 250, axe_is_effective);
@@ -93,6 +128,11 @@ void axe_init(Axe *axe)
 
 /* -------------------- Shovel -------------------- */
 
+/**
+ * Checks whether the block belongs to the shovel's effective material set.
+ * @param block Block type being tested or damaged.
+ * @return The result or value produced by the operation.
+ */
 static bool shovel_is_effective(BlockType block)
 {
     switch (block) {
@@ -109,6 +149,11 @@ static bool shovel_is_effective(BlockType block)
     }
 }
 
+/**
+ * Initializes a shovel with its item type, damage, durability, and effectiveness predicate.
+ * @param shovel Shovel instance to initialize.
+ * @return void.
+ */
 void shovel_init(Shovel *shovel)
 {
     tool_init(&shovel->base, ITEM_TYPE_SHOVEL, 20.0f, 250,
