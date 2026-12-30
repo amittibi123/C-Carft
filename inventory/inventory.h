@@ -12,6 +12,8 @@
 #define INVENTORY_CRAFT_WIDTH 2
 #define ITEM_STACK_MAX 64
 #define TOOL_DURABILITY 250   /* blocks a new tool can break */
+/* One id per clickable slot: hotbar, then storage, then 3x3 crafting cells */
+#define INVENTORY_SLOT_COUNT (INVENTORY_BAR_SIZE + INVENTORY_STORAGE_SIZE + CRAFT_GRID_SIZE)
 
 /** Represents a quantity of one item type in an inventory slot. */
 typedef struct {
@@ -29,6 +31,10 @@ typedef struct {
     ItemStack craftResult;                   /**< Preview of the craftable stack; empty when no recipe matches. */
     ItemStack cursorStack;                   /**< Stack currently held by the inventory cursor. */
     int selectedSlot;                        /**< Index of the selected hotbar slot. */
+    bool dragging;                           /**< Whether the left button is held after pressing on a slot with a held stack. */
+    int dragSlots[INVENTORY_SLOT_COUNT];     /**< Ids of the slots the drag passed over, in order. */
+    int dragCount;                           /**< Number of ids in dragSlots. */
+    int lastClickSlot;                       /**< Slot id of the previous left click, used for double clicks. */
 } Inventory;
 
 /**
@@ -101,7 +107,20 @@ void inventory_open_crafting_table(Inventory *inventory);
  */
 void inventory_return_craft_slots(Inventory *inventory);
 /**
- * @brief Handles a click on a hotbar, storage, crafting, or crafting result slot.
+ * @brief Handles a left button press on a slot. A held stack is placed on release,
+ *        so that it can be dragged. A double click gathers all stacks of one type.
+ * @param inventory Inventory to update.
+ * @param mouseX Mouse x coordinate.
+ * @param mouseY Mouse y coordinate.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @param clicks SDL click count of the press; 2 or more is a double click.
+ * @return void.
+ */
+void inventory_handle_click(Inventory *inventory, int mouseX, int mouseY,
+                            int screenWidth, int screenHeight, int clicks);
+/**
+ * @brief Adds the slot under the mouse to the current drag.
  * @param inventory Inventory to update.
  * @param mouseX Mouse x coordinate.
  * @param mouseY Mouse y coordinate.
@@ -109,7 +128,15 @@ void inventory_return_craft_slots(Inventory *inventory);
  * @param screenHeight Screen height in pixels.
  * @return void.
  */
-void inventory_handle_click(Inventory *inventory, int mouseX, int mouseY, int screenWidth, int screenHeight);
+void inventory_handle_drag(Inventory *inventory, int mouseX, int mouseY,
+                           int screenWidth, int screenHeight);
+/**
+ * @brief Handles the left button release: places the held stack on one slot,
+ *        or splits it evenly between the dragged slots.
+ * @param inventory Inventory to update.
+ * @return void.
+ */
+void inventory_handle_release(Inventory *inventory);
 /**
  * @brief Places one item from the cursor into the slot under the mouse.
  *        The slot must be empty or hold the same item with room left.

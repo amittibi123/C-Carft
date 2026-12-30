@@ -1,10 +1,15 @@
 #include "toolObject.h"
 #include "../itemObject.h"
+#include "../itemIcon.h"
 
 #include <SDL2/SDL_opengl.h>
 #include <stdint.h>
 
-#define ICON_SIZE 16
+#define ICON_SIZE ITEM_ICON_SIZE
+
+/* Head colors of the two tool materials */
+static const uint8_t wood_head[3] = {190, 140, 75};
+static const uint8_t stone_head[3] = {165, 168, 175};
 
 /* '.' = transparent, 'H' = head, 'S' = stick */
 static const char *const pickaxe_art[ICON_SIZE] = {
@@ -29,56 +34,21 @@ static const char *const shovel_art[ICON_SIZE] = {
 };
 
 /**
- * Creates an OpenGL texture from the supplied 16-by-16 ASCII art and returns its handle.
- * @param art 16-by-16 ASCII representation of the tool icon.
- * @return The value produced by the operation.
- */
-static GLuint create_icon(const char *const art[ICON_SIZE])
-{
-    uint8_t pixels[ICON_SIZE][ICON_SIZE][4] = {0};
-    GLuint texture = 0;
-
-    for (int y = 0; y < ICON_SIZE; y++) {
-        /* OpenGL rows go from the bottom up */
-        const char *row = art[ICON_SIZE - 1 - y];
-
-        for (int x = 0; x < ICON_SIZE; x++) {
-            if (row[x] == '.')
-                continue;
-
-            bool head = row[x] == 'H';
-            pixels[y][x][0] = head ? 180 : 140;
-            pixels[y][x][1] = head ? 185 : 95;
-            pixels[y][x][2] = head ? 195 : 45;
-            pixels[y][x][3] = 255;
-        }
-    }
-
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ICON_SIZE, ICON_SIZE, 0,
-                 GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-    glBindTexture(GL_TEXTURE_2D, 0);
-    return texture;
-}
-
-/**
  * Registers a tool's Item base and attack callback, then creates its inventory icon.
  * @param object Item registry that receives the tool.
  * @param tool Tool instance to register.
  * @param art 16-by-16 ASCII representation of the tool icon.
+ * @param headColor RGB color of the tool head.
  * @return The value produced by the operation.
  */
 static bool register_tool(ItemObject *object, Tool *tool,
-                          const char *const art[ICON_SIZE])
+                          const char *const art[ICON_SIZE], const uint8_t headColor[3])
 {
     /* Upcast: Tool -> Item. NULL use = right click does nothing. */
     if (!item_object_register(object, &tool->base, NULL, item_attack))
         return false;
 
-    object->inventoryTextures[tool->base.type] = create_icon(art);
+    object->inventoryTextures[tool->base.type] = item_icon_create(art, headColor);
     return true;
 }
 
@@ -96,8 +66,14 @@ bool tool_object_init(ToolObject *tools, ItemObject *object)
     pickaxe_init(&tools->pickaxe);
     axe_init(&tools->axe);
     shovel_init(&tools->shovel);
+    stone_pickaxe_init(&tools->stonePickaxe);
+    stone_axe_init(&tools->stoneAxe);
+    stone_shovel_init(&tools->stoneShovel);
 
-    return register_tool(object, &tools->pickaxe.base, pickaxe_art) &&
-           register_tool(object, &tools->axe.base, axe_art) &&
-           register_tool(object, &tools->shovel.base, shovel_art);
+    return register_tool(object, &tools->pickaxe.base, pickaxe_art, wood_head) &&
+           register_tool(object, &tools->axe.base, axe_art, wood_head) &&
+           register_tool(object, &tools->shovel.base, shovel_art, wood_head) &&
+           register_tool(object, &tools->stonePickaxe.base, pickaxe_art, stone_head) &&
+           register_tool(object, &tools->stoneAxe.base, axe_art, stone_head) &&
+           register_tool(object, &tools->stoneShovel.base, shovel_art, stone_head);
 }

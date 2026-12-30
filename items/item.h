@@ -140,6 +140,12 @@ typedef enum {
     ITEM_TYPE_PICKAXE,
     ITEM_TYPE_AXE,
     ITEM_TYPE_SHOVEL,
+    ITEM_TYPE_STONE_PICKAXE,
+    ITEM_TYPE_STONE_AXE,
+    ITEM_TYPE_STONE_SHOVEL,
+
+    /* Crafting materials */
+    ITEM_TYPE_STICK,
 
     ITEM_TYPE_AMOUNT
 } ItemType;

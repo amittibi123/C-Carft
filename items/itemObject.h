@@ -39,7 +39,8 @@ typedef void (*ItemAttackFunction)(const Item *, struct Player *, struct World *
 typedef struct ItemObject {
     Item *items[ITEM_TYPE_AMOUNT]; /**< Item instance indexed by ItemType. */
     BlockItem blockItems[ITEM_TYPE_AMOUNT]; /**< Storage for placeable block-item instances. */
-    ToolObject tools; /**< Storage for the pickaxe, axe, and shovel instances. */
+    ToolObject tools; /**< Storage for the wooden and stone tool instances. */
+    Item stick; /**< Stick crafting material. */
 
     ItemUseFunction use[ITEM_TYPE_AMOUNT]; /**< Use callback for each item type. */
     ItemAttackFunction attack[ITEM_TYPE_AMOUNT]; /**< Attack callback for each item type. */

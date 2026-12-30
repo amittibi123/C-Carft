@@ -1,6 +1,7 @@
 #include "itemObject.h"
 
 #include "blockItem.h"
+#include "itemIcon.h"
 #include "../textures.h"
 
 #include <string.h>
@@ -36,6 +37,31 @@ bool item_object_register(
     object->items[item->type] = item;
     object->use[item->type] = useFunction;
     object->attack[item->type] = attackFunction;
+    return true;
+}
+
+/**
+ * @brief Registers the stick, a material with no use action.
+ * @param object Item registry that receives the item.
+ * @return true on success, otherwise false.
+ */
+static bool register_stick(ItemObject *object)
+{
+    static const char *const stick_art[ITEM_ICON_SIZE] = {
+        "................", "................", "...........SS...", "..........SSS...",
+        ".........SSS....", "........SSS.....", ".......SSS......", "......SSS.......",
+        ".....SSS........", "....SSS.........", "...SSS..........", "..SSS...........",
+        "..SS............", "................", "................", "................"
+    };
+    static const uint8_t noHead[3] = {0, 0, 0};
+
+    object->stick = item_create(ITEM_TYPE_STICK);
+
+    /* NULL use = right click does nothing. */
+    if (!item_object_register(object, &object->stick, NULL, item_attack))
+        return false;
+
+    object->inventoryTextures[ITEM_TYPE_STICK] = item_icon_create(stick_art, noHead);
     return true;
 }
 
@@ -100,7 +126,7 @@ bool item_object_init(ItemObject *object)
         }
     }
 
-    if (!tool_object_init(&object->tools, object)) {
+    if (!tool_object_init(&object->tools, object) || !register_stick(object)) {
         item_object_free(object);
         return false;
     }

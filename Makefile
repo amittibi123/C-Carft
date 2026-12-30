@@ -27,6 +27,7 @@ SRCS = \
     entities/player.c \
     items/item.c \
     items/itemObject.c \
+    items/itemIcon.c \
     items/blockItem.c \
     items/itemEntity.c \
     model/model.c \

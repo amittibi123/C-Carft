@@ -87,6 +87,12 @@ void pickaxe_init(Pickaxe *pickaxe)
               pickaxe_is_effective);
 }
 
+void stone_pickaxe_init(Pickaxe *pickaxe)
+{
+    tool_init(&pickaxe->base, ITEM_TYPE_STONE_PICKAXE, 40.0f, 250,
+              pickaxe_is_effective);
+}
+
 /* -------------------- Axe -------------------- */
 
 /**
@@ -127,6 +133,12 @@ void axe_init(Axe *axe)
     tool_init(&axe->base, ITEM_TYPE_AXE, 25.0f, 250, axe_is_effective);
 }
 
+void stone_axe_init(Axe *axe)
+{
+    tool_init(&axe->base, ITEM_TYPE_STONE_AXE, 40.0f, 250,
+              axe_is_effective);
+}
+
 /* -------------------- Shovel -------------------- */
 
 /**
@@ -158,5 +170,11 @@ static bool shovel_is_effective(BlockType block)
 void shovel_init(Shovel *shovel)
 {
     tool_init(&shovel->base, ITEM_TYPE_SHOVEL, 20.0f, 250,
+              shovel_is_effective);
+}
+
+void stone_shovel_init(Shovel *shovel)
+{
+    tool_init(&shovel->base, ITEM_TYPE_STONE_SHOVEL, 32.0f, 250,
               shovel_is_effective);
 }

@@ -11,6 +11,9 @@ typedef struct {
     Pickaxe pickaxe; /**< Registered pickaxe instance. */
     Axe axe; /**< Registered axe instance. */
     Shovel shovel; /**< Registered shovel instance. */
+    Pickaxe stonePickaxe; /**< Registered stone pickaxe instance. */
+    Axe stoneAxe; /**< Registered stone axe instance. */
+    Shovel stoneShovel; /**< Registered stone shovel instance. */
 } ToolObject;
 
 /* Creates the tools, their icons, and registers them in the ItemObject */
