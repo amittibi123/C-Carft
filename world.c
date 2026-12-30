@@ -366,11 +366,11 @@ bool world_set_directory(World *world, const char *directory) {
  * @param chunk Chunk input used by this function.
  * @return void.
  */
-void world_add_chunk(World *world, Chank chunk) {
-    if (!world)
+void world_add_chunk(World *world, const Chank *chunk) {
+    if (!world || !chunk)
         return;
 
-    list_add(&world->chunks, &chunk);
+    list_add(&world->chunks, chunk);
 }
 
 
@@ -697,8 +697,9 @@ static void storage_update_chunks(
                 startY,
                 startZ
             )) {
-                *chunk = chank_gen(
+                chank_gen(
                     NULL,
+                    chunk,
                     startX,
                     startY,
                     startZ,
@@ -708,7 +709,7 @@ static void storage_update_chunks(
                 );
             }
 
-            world_add_chunk(world, *chunk);
+            world_add_chunk(world, chunk);
 
             free(chunk);
         }
