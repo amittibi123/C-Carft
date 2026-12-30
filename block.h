@@ -137,6 +137,7 @@ typedef enum {
     BLOCK_CURL_CROP_1,
     BLOCK_CURL_CROP_2,
     BLOCK_CURL_CROP_3,
+    BLOCK_CRAFTING_TABLE,
 
     BLOCK_TYPE_COUNT
 } BlockType;

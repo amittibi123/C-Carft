@@ -1,4 +1,5 @@
 #include "block.h"
+#include "blockObject.h"
 #include "chank.h"
 #include "textures.h"
 #include "world.h"
@@ -49,190 +50,11 @@ int block_get_drawn_faces(void)
 }
 
 
-/* -------------------- Block Table -------------------- */
+/* -------------------- Type Queries -------------------- */
 
-typedef enum {
-    SHAPE_NONE = 0,
-    SHAPE_CUBE,     /* opaque cube, hides neighbor faces      */
-    SHAPE_CUTOUT,   /* cube with transparent pixels           */
-    SHAPE_CROSS     /* two diagonal quads (plants)            */
-} BlockShape;
-
-
-typedef enum {
-    TINT_NONE = 0,
-    TINT_GRASS,     /* top face only: the tile is grayscale   */
-    TINT_LEAVES
-} BlockTint;
-
-
-typedef struct {
-    const char *name;
-    BlockShape shape;
-
-    /* Tile index = row * 16 + column, counted from the top left. */
-    int top;
-    int side;
-    int front;
-    int bottom;
-
-    BlockTint tint;
-} BlockInfo;
-
-
-static const BlockInfo block_info[BLOCK_TYPE_COUNT] = {
-    [BLOCK_AIR] = { "AIR", SHAPE_NONE, -1, -1, -1, -1, TINT_NONE },
-    [BLOCK_GRASS] = { "GRASS", SHAPE_CUBE, 0, 3, 3, 2, TINT_GRASS },
-    [BLOCK_DIRT] = { "DIRT", SHAPE_CUBE, 2, 2, 2, 2, TINT_NONE },
-    [BLOCK_STONE] = { "STONE", SHAPE_CUBE, 1, 1, 1, 1, TINT_NONE },
-    [BLOCK_SAND] = { "SAND", SHAPE_CUBE, 18, 18, 18, 18, TINT_NONE },
-    [BLOCK_COBBLESTONE] = { "COBBLESTONE", SHAPE_CUBE, 16, 16, 16, 16, TINT_NONE },
-    [BLOCK_GRAVEL] = { "GRAVEL", SHAPE_CUBE, 19, 19, 19, 19, TINT_NONE },
-    [BLOCK_LIGHT_STONE] = { "LIGHT_STONE", SHAPE_CUBE, 24, 24, 24, 24, TINT_NONE },
-    [BLOCK_STONE_BRICKS] = { "STONE_BRICKS", SHAPE_CUBE, 54, 54, 54, 54, TINT_NONE },
-    [BLOCK_BRICKS] = { "BRICKS", SHAPE_CUBE, 44, 44, 44, 44, TINT_NONE },
-    [BLOCK_BRICKS_SOOTY] = { "BRICKS_SOOTY", SHAPE_CUBE, 45, 45, 45, 45, TINT_NONE },
-    [BLOCK_BRICKS_DARK] = { "BRICKS_DARK", SHAPE_CUBE, 70, 70, 70, 70, TINT_NONE },
-    [BLOCK_RED_ROCK] = { "RED_ROCK", SHAPE_CUBE, 8, 8, 8, 8, TINT_NONE },
-    [BLOCK_LIMESTONE] = { "LIMESTONE", SHAPE_CUBE, 5, 5, 5, 5, TINT_NONE },
-    [BLOCK_MARBLE] = { "MARBLE", SHAPE_CUBE, 7, 7, 7, 7, TINT_NONE },
-    [BLOCK_SANDSTONE] = { "SANDSTONE", SHAPE_CUBE, 35, 35, 35, 35, TINT_NONE },
-    [BLOCK_SANDSTONE_PALE] = { "SANDSTONE_PALE", SHAPE_CUBE, 176, 176, 176, 176, TINT_NONE },
-    [BLOCK_CRACKED_SAND] = { "CRACKED_SAND", SHAPE_CUBE, 192, 192, 192, 192, TINT_NONE },
-    [BLOCK_SNOW] = { "SNOW", SHAPE_CUBE, 66, 66, 66, 66, TINT_NONE },
-    [BLOCK_ICE] = { "ICE", SHAPE_CUBE, 65, 65, 65, 65, TINT_NONE },
-    [BLOCK_FROST] = { "FROST", SHAPE_CUBE, 182, 182, 182, 182, TINT_NONE },
-    [BLOCK_OBSIDIAN] = { "OBSIDIAN", SHAPE_CUBE, 62, 62, 62, 62, TINT_NONE },
-    [BLOCK_BLACKSTONE] = { "BLACKSTONE", SHAPE_CUBE, 6, 6, 6, 6, TINT_NONE },
-    [BLOCK_MAGMA] = { "MAGMA", SHAPE_CUBE, 17, 17, 17, 17, TINT_NONE },
-    [BLOCK_GREEN_MARBLE] = { "GREEN_MARBLE", SHAPE_CUBE, 179, 179, 179, 179, TINT_NONE },
-    [BLOCK_SPONGE] = { "SPONGE", SHAPE_CUBE, 148, 148, 148, 148, TINT_NONE },
-    [BLOCK_SNOWY_GRASS] = { "SNOWY_GRASS", SHAPE_CUBE, 66, 68, 68, 2, TINT_NONE },
-    [BLOCK_GRAVESTONE] = { "GRAVESTONE", SHAPE_CUBE, 1, 1, 41, 1, TINT_NONE },
-    [BLOCK_GREEN_ORE] = { "GREEN_ORE", SHAPE_CUBE, 32, 32, 32, 32, TINT_NONE },
-    [BLOCK_IRON_ORE] = { "IRON_ORE", SHAPE_CUBE, 33, 33, 33, 33, TINT_NONE },
-    [BLOCK_COAL_ORE] = { "COAL_ORE", SHAPE_CUBE, 34, 34, 34, 34, TINT_NONE },
-    [BLOCK_COPPER_ORE] = { "COPPER_ORE", SHAPE_CUBE, 36, 36, 36, 36, TINT_NONE },
-    [BLOCK_SILVER_ORE] = { "SILVER_ORE", SHAPE_CUBE, 48, 48, 48, 48, TINT_NONE },
-    [BLOCK_BLUE_ORE] = { "BLUE_ORE", SHAPE_CUBE, 49, 49, 49, 49, TINT_NONE },
-    [BLOCK_WATER] = { "WATER", SHAPE_CUBE, 172, 172, 172, 172, TINT_NONE },
-    [BLOCK_LAVA] = { "LAVA", SHAPE_CUBE, 124, 124, 124, 124, TINT_NONE },
-    [BLOCK_LOG] = { "LOG", SHAPE_CUBE, 21, 20, 20, 21, TINT_NONE },
-    [BLOCK_DARK_LOG] = { "DARK_LOG", SHAPE_CUBE, 21, 37, 37, 21, TINT_NONE },
-    [BLOCK_SPECKLED_LOG] = { "SPECKLED_LOG", SHAPE_CUBE, 21, 53, 53, 21, TINT_NONE },
-    [BLOCK_BIRCH_LOG] = { "BIRCH_LOG", SHAPE_CUBE, 21, 117, 117, 21, TINT_NONE },
-    [BLOCK_PLANKS] = { "PLANKS", SHAPE_CUBE, 4, 4, 4, 4, TINT_NONE },
-    [BLOCK_PALE_PLANKS] = { "PALE_PLANKS", SHAPE_CUBE, 23, 23, 23, 23, TINT_NONE },
-    [BLOCK_WOOD_PANEL] = { "WOOD_PANEL", SHAPE_CUBE, 47, 47, 47, 47, TINT_NONE },
-    [BLOCK_DARK_WOOD] = { "DARK_WOOD", SHAPE_CUBE, 116, 116, 116, 116, TINT_NONE },
-    [BLOCK_LATTICE] = { "LATTICE", SHAPE_CUBE, 212, 212, 212, 212, TINT_NONE },
-    [BLOCK_CRATE] = { "CRATE", SHAPE_CUBE, 43, 43, 43, 43, TINT_NONE },
-    [BLOCK_CHEST] = { "CHEST", SHAPE_CUBE, 42, 26, 27, 42, TINT_NONE },
-    [BLOCK_CABINET] = { "CABINET", SHAPE_CUBE, 42, 42, 115, 42, TINT_NONE },
-    [BLOCK_BARREL] = { "BARREL", SHAPE_CUBE, 21, 61, 61, 21, TINT_NONE },
-    [BLOCK_WHITE_BLOCK] = { "WHITE_BLOCK", SHAPE_CUBE, 40, 40, 40, 40, TINT_NONE },
-    [BLOCK_WHITE_TILES] = { "WHITE_TILES", SHAPE_CUBE, 39, 39, 39, 39, TINT_NONE },
-    [BLOCK_GLOW] = { "GLOW", SHAPE_CUBE, 31, 31, 31, 31, TINT_NONE },
-    [BLOCK_STEEL] = { "STEEL", SHAPE_CUBE, 63, 63, 63, 63, TINT_NONE },
-    [BLOCK_COPPER] = { "COPPER", SHAPE_CUBE, 129, 129, 129, 129, TINT_NONE },
-    [BLOCK_METAL_TILES] = { "METAL_TILES", SHAPE_CUBE, 180, 180, 180, 180, TINT_NONE },
-    [BLOCK_BRONZE_TILES] = { "BRONZE_TILES", SHAPE_CUBE, 181, 181, 181, 181, TINT_NONE },
-    [BLOCK_METAL_PLATE] = { "METAL_PLATE", SHAPE_CUBE, 163, 163, 163, 163, TINT_NONE },
-    [BLOCK_GRILLE] = { "GRILLE", SHAPE_CUBE, 118, 118, 118, 118, TINT_NONE },
-    [BLOCK_HAZARD] = { "HAZARD", SHAPE_CUBE, 183, 183, 183, 183, TINT_NONE },
-    [BLOCK_CACTUS] = { "CACTUS", SHAPE_CUTOUT, 101, 100, 100, 101, TINT_NONE },
-    [BLOCK_PUMPKIN] = { "PUMPKIN", SHAPE_CUTOUT, 102, 102, 102, 102, TINT_NONE },
-    [BLOCK_LANTERN_PUMPKIN] = { "LANTERN_PUMPKIN", SHAPE_CUTOUT, 102, 102, 103, 102, TINT_NONE },
-    [BLOCK_CAMERA] = { "CAMERA", SHAPE_CUBE, 129, 129, 119, 129, TINT_NONE },
-    [BLOCK_STEREO] = { "STEREO", SHAPE_CUBE, 23, 23, 185, 23, TINT_NONE },
-    [BLOCK_DISPLAY] = { "DISPLAY", SHAPE_CUBE, 129, 129, 201, 129, TINT_NONE },
-    [BLOCK_CLOCK] = { "CLOCK", SHAPE_CUBE, 129, 129, 233, 129, TINT_NONE },
-    [BLOCK_PHONE] = { "PHONE", SHAPE_CUBE, 129, 129, 122, 129, TINT_NONE },
-    [BLOCK_SPEAKER] = { "SPEAKER", SHAPE_CUBE, 129, 129, 232, 129, TINT_NONE },
-    [BLOCK_LAMP_OFF] = { "LAMP_OFF", SHAPE_CUBE, 134, 129, 129, 129, TINT_NONE },
-    [BLOCK_LAMP_ON] = { "LAMP_ON", SHAPE_CUBE, 135, 129, 129, 129, TINT_NONE },
-    [BLOCK_LAMP_PANEL] = { "LAMP_PANEL", SHAPE_CUBE, 169, 129, 129, 129, TINT_NONE },
-    [BLOCK_WIRE_ONE] = { "WIRE_ONE", SHAPE_CUBE, 120, 129, 129, 129, TINT_NONE },
-    [BLOCK_WIRE_TWO] = { "WIRE_TWO", SHAPE_CUBE, 121, 129, 129, 129, TINT_NONE },
-    [BLOCK_GATE_AND] = { "GATE_AND", SHAPE_CUBE, 133, 129, 129, 129, TINT_NONE },
-    [BLOCK_GATE_OR] = { "GATE_OR", SHAPE_CUBE, 149, 129, 129, 129, TINT_NONE },
-    [BLOCK_GATE_NOT] = { "GATE_NOT", SHAPE_CUBE, 150, 129, 129, 129, TINT_NONE },
-    [BLOCK_GATE_XOR] = { "GATE_XOR", SHAPE_CUBE, 200, 129, 129, 129, TINT_NONE },
-    [BLOCK_FLIPFLOP_D] = { "FLIPFLOP_D", SHAPE_CUBE, 166, 129, 129, 129, TINT_NONE },
-    [BLOCK_FLIPFLOP_SR] = { "FLIPFLOP_SR", SHAPE_CUBE, 167, 129, 129, 129, TINT_NONE },
-    [BLOCK_DAC] = { "DAC", SHAPE_CUBE, 137, 129, 129, 129, TINT_NONE },
-    [BLOCK_ADC] = { "ADC", SHAPE_CUBE, 153, 129, 129, 129, TINT_NONE },
-    [BLOCK_RANDOM] = { "RANDOM", SHAPE_CUBE, 199, 129, 129, 129, TINT_NONE },
-    [BLOCK_COUNTER] = { "COUNTER", SHAPE_CUBE, 217, 129, 129, 129, TINT_NONE },
-    [BLOCK_SENSOR] = { "SENSOR", SHAPE_CUBE, 136, 129, 129, 129, TINT_NONE },
-    [BLOCK_BUTTON_METAL] = { "BUTTON_METAL", SHAPE_CUBE, 152, 129, 129, 129, TINT_NONE },
-    [BLOCK_BUTTON_WOOD] = { "BUTTON_WOOD", SHAPE_CUBE, 168, 129, 129, 129, TINT_NONE },
-    [BLOCK_BUTTON_STONE] = { "BUTTON_STONE", SHAPE_CUBE, 184, 129, 129, 129, TINT_NONE },
-    [BLOCK_SLOT] = { "SLOT", SHAPE_CUBE, 151, 129, 129, 129, TINT_NONE },
-    [BLOCK_SOCKET] = { "SOCKET", SHAPE_CUBE, 165, 129, 129, 129, TINT_NONE },
-    [BLOCK_PIN] = { "PIN", SHAPE_CUBE, 216, 129, 129, 129, TINT_NONE },
-    [BLOCK_INDICATOR] = { "INDICATOR", SHAPE_CUBE, 177, 129, 129, 129, TINT_NONE },
-    [BLOCK_SWITCH] = { "SWITCH", SHAPE_CUBE, 178, 129, 129, 129, TINT_NONE },
-    [BLOCK_LEAVES] = { "LEAVES", SHAPE_CUTOUT, 52, 52, 52, 52, TINT_LEAVES },
-    [BLOCK_PINE_LEAVES] = { "PINE_LEAVES", SHAPE_CUTOUT, 22, 22, 22, 22, TINT_LEAVES },
-    [BLOCK_BUSHY_LEAVES] = { "BUSHY_LEAVES", SHAPE_CUTOUT, 10, 10, 10, 10, TINT_LEAVES },
-    [BLOCK_GLASS] = { "GLASS", SHAPE_CUTOUT, 67, 67, 67, 67, TINT_NONE },
-    [BLOCK_IRON_BARS] = { "IRON_BARS", SHAPE_CUTOUT, 58, 58, 58, 58, TINT_NONE },
-    [BLOCK_VERTICAL_BARS] = { "VERTICAL_BARS", SHAPE_CUTOUT, 114, 114, 114, 114, TINT_NONE },
-    [BLOCK_SPROUT] = { "SPROUT", SHAPE_CROSS, 11, 11, 11, 11, TINT_NONE },
-    [BLOCK_RED_FLOWER] = { "RED_FLOWER", SHAPE_CROSS, 12, 12, 12, 12, TINT_NONE },
-    [BLOCK_PURPLE_FLOWER] = { "PURPLE_FLOWER", SHAPE_CROSS, 13, 13, 13, 13, TINT_NONE },
-    [BLOCK_BELL_FLOWER] = { "BELL_FLOWER", SHAPE_CROSS, 14, 14, 14, 14, TINT_NONE },
-    [BLOCK_VINE] = { "VINE", SHAPE_CROSS, 28, 28, 28, 28, TINT_NONE },
-    [BLOCK_BUD] = { "BUD", SHAPE_CROSS, 29, 29, 29, 29, TINT_NONE },
-    [BLOCK_WHITE_FLOWER] = { "WHITE_FLOWER", SHAPE_CROSS, 30, 30, 30, 30, TINT_NONE },
-    [BLOCK_DRY_BUSH] = { "DRY_BUSH", SHAPE_CROSS, 55, 55, 55, 55, TINT_NONE },
-    [BLOCK_SAPLING] = { "SAPLING", SHAPE_CROSS, 56, 56, 56, 56, TINT_NONE },
-    [BLOCK_DEAD_BUSH] = { "DEAD_BUSH", SHAPE_CROSS, 71, 71, 71, 71, TINT_NONE },
-    [BLOCK_BIRCH_SAPLING] = { "BIRCH_SAPLING", SHAPE_CROSS, 72, 72, 72, 72, TINT_NONE },
-    [BLOCK_PINE_SAPLING] = { "PINE_SAPLING", SHAPE_CROSS, 73, 73, 73, 73, TINT_NONE },
-    [BLOCK_WHEAT_0] = { "WHEAT_0", SHAPE_CROSS, 88, 88, 88, 88, TINT_NONE },
-    [BLOCK_WHEAT_1] = { "WHEAT_1", SHAPE_CROSS, 89, 89, 89, 89, TINT_NONE },
-    [BLOCK_WHEAT_2] = { "WHEAT_2", SHAPE_CROSS, 90, 90, 90, 90, TINT_NONE },
-    [BLOCK_WHEAT_3] = { "WHEAT_3", SHAPE_CROSS, 91, 91, 91, 91, TINT_NONE },
-    [BLOCK_WHEAT_4] = { "WHEAT_4", SHAPE_CROSS, 92, 92, 92, 92, TINT_NONE },
-    [BLOCK_WHEAT_5] = { "WHEAT_5", SHAPE_CROSS, 93, 93, 93, 93, TINT_NONE },
-    [BLOCK_WHEAT_6] = { "WHEAT_6", SHAPE_CROSS, 94, 94, 94, 94, TINT_NONE },
-    [BLOCK_WHEAT_7] = { "WHEAT_7", SHAPE_CROSS, 95, 95, 95, 95, TINT_NONE },
-    [BLOCK_CURL_CROP_0] = { "CURL_CROP_0", SHAPE_CROSS, 84, 84, 84, 84, TINT_NONE },
-    [BLOCK_CURL_CROP_1] = { "CURL_CROP_1", SHAPE_CROSS, 85, 85, 85, 85, TINT_NONE },
-    [BLOCK_CURL_CROP_2] = { "CURL_CROP_2", SHAPE_CROSS, 86, 86, 86, 86, TINT_NONE },
-    [BLOCK_CURL_CROP_3] = { "CURL_CROP_3", SHAPE_CROSS, 87, 87, 87, 87, TINT_NONE },
-};
-
-
-/**
- * @brief Returns metadata for a block type, falling back to air for invalid values.
- * @param type Block type to look up.
- * @return Pointer to the matching static BlockInfo entry.
- */
-static const BlockInfo *block_get_info(BlockType type)
-{
-    if ((int)type < 0 || type >= BLOCK_TYPE_COUNT)
-        return &block_info[BLOCK_AIR];
-
-    return &block_info[type];
-}
-
-
-/**
- * @brief Block Type Is Collidable.
- * @param type Type input used by this function.
- * @return bool result.
- */
 bool block_type_is_collidable(BlockType type)
 {
-    BlockShape shape = block_get_info(type)->shape;
-
-    return
-        (shape == SHAPE_CUBE || shape == SHAPE_CUTOUT) &&
-        type != BLOCK_WATER &&
-        type != BLOCK_LAVA;
+    return block_object_get(type)->collidable;
 }
 
 
@@ -243,11 +65,9 @@ bool block_type_is_collidable(BlockType type)
  */
 const char *block_type_name(BlockType type)
 {
-    return block_get_info(type)->name;
+    return block_object_get(type)->name;
 }
 
-
-/* -------------------- Block Health -------------------- */
 
 /**
  * @brief Block Type Health.
@@ -256,65 +76,7 @@ const char *block_type_name(BlockType type)
  */
 float block_type_health(BlockType type)
 {
-    /* Plants and liquids break at once */
-    if (block_get_info(type)->shape == SHAPE_CROSS ||
-        type == BLOCK_WATER || type == BLOCK_LAVA)
-        return 0.0f;
-
-    switch (type) {
-    case BLOCK_LEAVES:
-    case BLOCK_PINE_LEAVES:
-    case BLOCK_BUSHY_LEAVES:
-        return 1.5f;
-
-    case BLOCK_GLASS:
-    case BLOCK_SNOW:
-        return 2.0f;
-
-    case BLOCK_GRASS:
-    case BLOCK_DIRT:
-    case BLOCK_SAND:
-    case BLOCK_GRAVEL:
-    case BLOCK_SNOWY_GRASS:
-        return 4.0f;
-
-    case BLOCK_LOG:
-    case BLOCK_DARK_LOG:
-    case BLOCK_SPECKLED_LOG:
-    case BLOCK_BIRCH_LOG:
-    case BLOCK_PLANKS:
-    case BLOCK_PALE_PLANKS:
-    case BLOCK_WOOD_PANEL:
-    case BLOCK_DARK_WOOD:
-    case BLOCK_CRATE:
-    case BLOCK_CHEST:
-    case BLOCK_CABINET:
-    case BLOCK_BARREL:
-        return 10.0f;
-
-    case BLOCK_STONE:
-    case BLOCK_COBBLESTONE:
-    case BLOCK_STONE_BRICKS:
-    case BLOCK_BRICKS:
-    case BLOCK_BRICKS_SOOTY:
-    case BLOCK_BRICKS_DARK:
-        return 15.0f;
-
-    case BLOCK_GREEN_ORE:
-    case BLOCK_IRON_ORE:
-    case BLOCK_COAL_ORE:
-    case BLOCK_COPPER_ORE:
-    case BLOCK_SILVER_ORE:
-    case BLOCK_BLUE_ORE:
-    case BLOCK_STEEL:
-        return 20.0f;
-
-    case BLOCK_OBSIDIAN:
-        return 60.0f;
-
-    default:
-        return 8.0f;
-    }
+    return block_object_get(type)->health;
 }
 
 
@@ -408,7 +170,7 @@ static bool block_is_renderable(const Block *block)
     return
         block &&
         block->size > 0.0f &&
-        block_get_info(block->type)->shape != SHAPE_NONE;
+        block_object_get(block->type)->shape != SHAPE_NONE;
 }
 
 
@@ -458,7 +220,7 @@ static bool is_face_hidden(
     if (!block_is_renderable(neighbor))
         return false;
 
-    BlockShape shape = block_get_info(neighbor->type)->shape;
+    BlockShape shape = block_object_get(neighbor->type)->shape;
 
     if (shape == SHAPE_CUBE) {
 
@@ -641,7 +403,7 @@ static int block_get_texture_tile(
     uint8_t face
 )
 {
-    const BlockInfo *info = block_get_info(type);
+    const BlockDef *info = block_object_get(type);
 
     if (face == FACE_TOP)
         return info->top;
@@ -667,7 +429,7 @@ static void set_face_color(
     uint8_t face
 )
 {
-    BlockTint tint = block_get_info(type)->tint;
+    BlockTint tint = block_object_get(type)->tint;
 
     if (tint == TINT_GRASS && face == FACE_TOP)
         glColor3f(0.48f, 0.78f, 0.30f);
@@ -839,7 +601,7 @@ static void draw_cross(
         batch_drawing = true;
     }
 
-    int tile = block_get_info(b->type)->side;
+    int tile = block_object_get(b->type)->side;
 
     set_face_color(b->type, FACE_FRONT);
 
@@ -898,7 +660,7 @@ void block_drew(
 
     /* -------------------- Plants -------------------- */
 
-    if (block_get_info(b->type)->shape == SHAPE_CROSS) {
+    if (block_object_get(b->type)->shape == SHAPE_CROSS) {
         draw_cross(b, frustum);
         return;
     }
@@ -1079,7 +841,7 @@ void block_drew(
  */
 void block_get_icon_info(BlockType type, int *tile, float tint[3])
 {
-    const BlockInfo *info = block_get_info(type);
+    const BlockDef *info = block_object_get(type);
 
     int icon = info->side;
 
@@ -1112,7 +874,7 @@ void block_get_icon_info(BlockType type, int *tile, float tint[3])
  */
 void block_draw_item(BlockType type, float size)
 {
-    const BlockInfo *info = block_get_info(type);
+    const BlockDef *info = block_object_get(type);
 
     if (info->shape == SHAPE_NONE)
         return;

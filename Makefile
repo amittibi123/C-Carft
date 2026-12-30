@@ -3,7 +3,7 @@ CC = cc
 UNAME_S := $(shell uname -s)
 
 CFLAGS = -D_XOPEN_SOURCE=700 -Wall -Wextra -g -MMD -MP \
-         -I. -Ientities -Iitems -Imodel -Iinventory -Iutils -Icraft \
+         -I. -Ientities -Iitems -Imodel -Iinventory -Iutils -Icraft -Iblocks -Iblocks/usable \
          $(shell sdl2-config --cflags)
 
 LDFLAGS = $(shell sdl2-config --libs) -lSDL2_image -lm -pthread
@@ -42,7 +42,9 @@ SRCS = \
     breaking.c \
     items/tools/tool.c \
     items/tools/toolObject.c \
-    $(wildcard craft/*.c)
+    $(wildcard craft/*.c) \
+    $(wildcard blocks/*.c) \
+    $(wildcard blocks/usable/*.c)
 
 OBJS = $(SRCS:%.c=$(BUILD_DIR)/%.o)
 DEPS = $(OBJS:.o=.d)
