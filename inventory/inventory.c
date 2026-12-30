@@ -1,4 +1,5 @@
 #include "inventory.h"
+#include "craft.h"
 
 #include <SDL2/SDL_opengl.h>
 
@@ -9,6 +10,10 @@
 #define GRID_COLUMNS 10
 #define GRID_ROWS 3
 #define DIGIT_PIXEL 2.0f
+#define STORAGE_PANEL_TOP 36
+#define CRAFT_ARROW_SPACE 64
+#define CRAFT_PANEL_PADDING 12
+#define CRAFT_PANEL_GAP 8
 
 /* Tools don't stack: each one has its own durability */
 static unsigned int stack_max(ItemType type)
@@ -65,6 +70,10 @@ void inventory_init(Inventory *inventory, bool isFirstTime)
     for (int i = 0; i < INVENTORY_STORAGE_SIZE; i++)
         inventory->slots[i] = empty_stack();
 
+    for (int i = 0; i < INVENTORY_CRAFT_SIZE; i++)
+        inventory->craftSlots[i] = empty_stack();
+
+    inventory->craftResult = empty_stack();
     inventory->cursorStack = empty_stack();
     inventory->selectedSlot = 0;
 }
@@ -241,28 +250,119 @@ static bool move_to_empty(ItemStack *target, ItemStack *source)
 }
 
 /**
+ * @brief Moves a stack into storage or the hotbar when space is available.
+ * @param inventory Inventory receiving the stack.
+ * @param stack Stack to move; emptied on success, unchanged otherwise.
+ * @return void.
+ */
+static void return_stack(Inventory *inventory, ItemStack *stack)
+{
+    if (stack_is_empty(stack))
+        return;
+
+    /* inventory_add_item would give a tool full durability again */
+    if (item_type_is_tool(stack->type)) {
+        for (int i = 0; i < INVENTORY_STORAGE_SIZE; i++)
+            if (move_to_empty(&inventory->slots[i], stack))
+                return;
+        for (int i = 0; i < INVENTORY_BAR_SIZE; i++)
+            if (move_to_empty(&inventory->bar[i], stack))
+                return;
+        return;
+    }
+
+    if (inventory_add_item(inventory, stack->type, stack->amount))
+        *stack = empty_stack();
+}
+
+/**
  * @brief Returns the cursor-held stack to storage or the hotbar when space is available.
  * @param inventory Inventory whose cursor stack should be returned.
  * @return void.
  */
 void inventory_return_cursor(Inventory *inventory)
 {
-    if (!inventory || stack_is_empty(&inventory->cursorStack))
+    if (!inventory)
         return;
 
-    /* inventory_add_item would give a tool full durability again */
-    if (item_type_is_tool(inventory->cursorStack.type)) {
-        for (int i = 0; i < INVENTORY_STORAGE_SIZE; i++)
-            if (move_to_empty(&inventory->slots[i], &inventory->cursorStack))
-                return;
-        for (int i = 0; i < INVENTORY_BAR_SIZE; i++)
-            if (move_to_empty(&inventory->bar[i], &inventory->cursorStack))
-                return;
-        return;
+    return_stack(inventory, &inventory->cursorStack);
+}
+
+/**
+ * @brief Refreshes the crafting result preview from the crafting slots.
+ * @param inventory Inventory to update.
+ * @return void.
+ */
+static void update_craft_result(Inventory *inventory)
+{
+    /* The 2x2 slots fill the top-left corner of the 3x3 recipe grid. */
+    ItemType grid[CRAFT_GRID_SIZE] = { ITEM_TYPE_NONE };
+
+    for (int i = 0; i < INVENTORY_CRAFT_SIZE; i++) {
+        int row = i / INVENTORY_CRAFT_WIDTH;
+        int column = i % INVENTORY_CRAFT_WIDTH;
+
+        if (!stack_is_empty(&inventory->craftSlots[i]))
+            grid[row * CRAFT_GRID_WIDTH + column] = inventory->craftSlots[i].type;
     }
 
-    if (inventory_add_item(inventory, inventory->cursorStack.type, inventory->cursorStack.amount))
-        inventory->cursorStack = empty_stack();
+    inventory->craftResult = empty_stack();
+
+    CraftResult result;
+    if (!craft_find(grid, &result))
+        return;
+
+    inventory->craftResult.type = result.type;
+    inventory->craftResult.amount = result.amount;
+    inventory->craftResult.durability = item_type_is_tool(result.type) ? TOOL_DURABILITY : 0;
+}
+
+/**
+ * @brief Moves the crafted stack to the cursor and uses one item from each
+ *        filled crafting slot. Does nothing if the cursor cannot hold the result.
+ * @param inventory Inventory to update.
+ * @return void.
+ */
+static void take_craft_result(Inventory *inventory)
+{
+    ItemStack *result = &inventory->craftResult;
+    ItemStack *cursor = &inventory->cursorStack;
+
+    if (stack_is_empty(result))
+        return;
+
+    if (stack_is_empty(cursor))
+        *cursor = *result;
+    else if (cursor->type == result->type && cursor->amount + result->amount <= stack_max(result->type))
+        cursor->amount += result->amount;
+    else
+        return;
+
+    for (int i = 0; i < INVENTORY_CRAFT_SIZE; i++) {
+        ItemStack *slot = &inventory->craftSlots[i];
+
+        if (!stack_is_empty(slot) && --slot->amount == 0)
+            *slot = empty_stack();
+    }
+
+    update_craft_result(inventory);
+}
+
+/**
+ * @brief Moves the crafting ingredients back to storage or the hotbar.
+ *        A stack that does not fit stays in its crafting slot.
+ * @param inventory Inventory whose crafting slots should be emptied.
+ * @return void.
+ */
+void inventory_return_craft_slots(Inventory *inventory)
+{
+    if (!inventory)
+        return;
+
+    for (int i = 0; i < INVENTORY_CRAFT_SIZE; i++)
+        return_stack(inventory, &inventory->craftSlots[i]);
+
+    update_craft_result(inventory);
 }
 
 /**
@@ -294,6 +394,31 @@ static void storage_geometry(int screenWidth, int screenHeight, int *startX, int
     int height = GRID_ROWS * SLOT_SIZE + (GRID_ROWS - 1) * SLOT_GAP;
     *startX = (screenWidth - width) / 2;
     *startY = (screenHeight - height) / 2 - 22;
+}
+
+/**
+ * @brief Calculates the positions of the crafting grid and result slot above the storage panel.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @param startX Receives the crafting grid's left coordinate.
+ * @param startY Receives the crafting grid's top coordinate.
+ * @param resultX Receives the result slot's left coordinate.
+ * @param resultY Receives the result slot's top coordinate.
+ * @return void.
+ */
+static void craft_geometry(int screenWidth, int screenHeight,
+                           int *startX, int *startY, int *resultX, int *resultY)
+{
+    int gridSize = INVENTORY_CRAFT_WIDTH * SLOT_SIZE + (INVENTORY_CRAFT_WIDTH - 1) * SLOT_GAP;
+    int width = gridSize + CRAFT_ARROW_SPACE + SLOT_SIZE;
+    int storageX, storageY;
+
+    storage_geometry(screenWidth, screenHeight, &storageX, &storageY);
+
+    *startX = (screenWidth - width) / 2;
+    *startY = storageY - STORAGE_PANEL_TOP - CRAFT_PANEL_GAP - CRAFT_PANEL_PADDING - gridSize;
+    *resultX = *startX + gridSize + CRAFT_ARROW_SPACE;
+    *resultY = *startY + (gridSize - SLOT_SIZE) / 2;
 }
 
 /**
@@ -442,7 +567,7 @@ static bool point_in_slot(int mouseX, int mouseY, int x, int y)
 }
 
 /**
- * @brief Handles a mouse click on a hotbar or storage slot.
+ * @brief Handles a mouse click on a hotbar, storage, crafting, or crafting result slot.
  * @param inventory Inventory to update.
  * @param mouseX Mouse x coordinate.
  * @param mouseY Mouse y coordinate.
@@ -480,6 +605,83 @@ void inventory_handle_click(Inventory *inventory, int mouseX, int mouseY, int sc
             return;
         }
     }
+
+    int craftX, craftY, resultX, resultY;
+    craft_geometry(screenWidth, screenHeight, &craftX, &craftY, &resultX, &resultY);
+
+    for (int i = 0; i < INVENTORY_CRAFT_SIZE; i++) {
+        int slotX = craftX + (i % INVENTORY_CRAFT_WIDTH) * (SLOT_SIZE + SLOT_GAP);
+        int slotY = craftY + (i / INVENTORY_CRAFT_WIDTH) * (SLOT_SIZE + SLOT_GAP);
+
+        if (point_in_slot(mouseX, mouseY, slotX, slotY)) {
+            swap_stack(&inventory->cursorStack, &inventory->craftSlots[i]);
+            update_craft_result(inventory);
+            return;
+        }
+    }
+
+    if (point_in_slot(mouseX, mouseY, resultX, resultY))
+        take_craft_result(inventory);
+}
+
+/**
+ * @brief Draws one slot of the inventory panel with its stack.
+ * @param itemObject Item object containing icon resources.
+ * @param stack Stack shown in the slot.
+ * @param x Left coordinate.
+ * @param y Top coordinate.
+ * @param brightness Value added to the slot's base colors.
+ * @return void.
+ */
+static void draw_slot(const ItemObject *itemObject, const ItemStack *stack, int x, int y, float brightness)
+{
+    draw_rect((float)x, (float)y, SLOT_SIZE, SLOT_SIZE, 0.20f + brightness, 0.22f + brightness, 0.25f + brightness, 1.0f);
+    draw_rect((float)x + 2, (float)y + 2, SLOT_SIZE - 4, SLOT_SIZE - 4, 0.10f + brightness, 0.11f + brightness, 0.13f + brightness, 1.0f);
+    draw_stack(itemObject, stack, x, y);
+}
+
+/**
+ * @brief Draws the crafting panel: the ingredient grid, an arrow, and the result slot.
+ * @param inventory Inventory holding the crafting slots.
+ * @param itemObject Item object containing icon resources.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @param brightness Value added to the panel's base colors.
+ * @return void.
+ */
+static void draw_craft_panel(const Inventory *inventory, const ItemObject *itemObject,
+                             int screenWidth, int screenHeight, float brightness)
+{
+    int craftX, craftY, resultX, resultY;
+    craft_geometry(screenWidth, screenHeight, &craftX, &craftY, &resultX, &resultY);
+
+    int gridSize = INVENTORY_CRAFT_WIDTH * SLOT_SIZE + (INVENTORY_CRAFT_WIDTH - 1) * SLOT_GAP;
+
+    draw_rect(
+        (float)(craftX - CRAFT_PANEL_PADDING), (float)(craftY - CRAFT_PANEL_PADDING),
+        (float)(resultX + SLOT_SIZE - craftX + 2 * CRAFT_PANEL_PADDING),
+        (float)(gridSize + 2 * CRAFT_PANEL_PADDING),
+        0.055f + brightness, 0.065f + brightness, 0.08f + brightness, 0.94f
+    );
+
+    for (int i = 0; i < INVENTORY_CRAFT_SIZE; i++) {
+        int x = craftX + (i % INVENTORY_CRAFT_WIDTH) * (SLOT_SIZE + SLOT_GAP);
+        int y = craftY + (i / INVENTORY_CRAFT_WIDTH) * (SLOT_SIZE + SLOT_GAP);
+        draw_slot(itemObject, &inventory->craftSlots[i], x, y, brightness);
+    }
+
+    /* Arrow pointing from the grid to the result */
+    float arrowX = (float)(craftX + gridSize + 16);
+    float arrowY = (float)(craftY + gridSize / 2);
+
+    draw_rect(arrowX, arrowY - 4, 20, 8, 0.9f, 0.9f, 0.9f, 1.0f);
+    glBegin(GL_TRIANGLES);
+    glVertex2f(arrowX + 20, arrowY - 12);
+    glVertex2f(arrowX + 34, arrowY);
+    glVertex2f(arrowX + 20, arrowY + 12);
+    glEnd();
+
+    draw_slot(itemObject, &inventory->craftResult, resultX, resultY, brightness);
 }
 
 /**
@@ -545,7 +747,7 @@ void inventory_draw(
         int panelWidth = GRID_COLUMNS * SLOT_SIZE + (GRID_COLUMNS - 1) * SLOT_GAP + 36;
         int panelHeight = GRID_ROWS * SLOT_SIZE + (GRID_ROWS - 1) * SLOT_GAP + 72;
         draw_rect(
-            (float)(gridX - 18), (float)(gridY - 36),
+            (float)(gridX - 18), (float)(gridY - STORAGE_PANEL_TOP),
             (float)panelWidth, (float)panelHeight,
             0.055f + brightes, 0.065f + brightes, 0.08f + brightes, 0.94f
         );
@@ -555,11 +757,10 @@ void inventory_draw(
             int row = i / GRID_COLUMNS;
             int x = gridX + column * (SLOT_SIZE + SLOT_GAP);
             int y = gridY + row * (SLOT_SIZE + SLOT_GAP);
-            draw_rect((float)x, (float)y, SLOT_SIZE, SLOT_SIZE, 0.20f + brightes, 0.22f + brightes, 0.25f + brightes, 1.0f);
-            draw_rect((float)x + 2, (float)y + 2, SLOT_SIZE - 4, SLOT_SIZE - 4, 0.10f + brightes, 0.11f + brightes, 0.13f + brightes, 1.0f);
-            draw_stack(itemObject, &inventory->slots[i], x, y);
+            draw_slot(itemObject, &inventory->slots[i], x, y, brightes);
         }
 
+        draw_craft_panel(inventory, itemObject, screenWidth, screenHeight, brightes);
     }
 
     draw_rect((float)(barX - 10), (float)(barY - 10), (float)(barWidth + 20), (float)(SLOT_SIZE + 20), 0.04f + brightes, 0.045f + brightes, 0.055f + brightes, 0.78f);

@@ -431,6 +431,7 @@ static void session_save(GameState *gs)
     gs->saveMeta.playerZ = gs->player.entity.z;
 
     inventory_return_cursor(&gs->inventory);
+    inventory_return_craft_slots(&gs->inventory);
     gs->saveMeta.inventory = gs->inventory;
     gs->saveMeta.hasInventory = true;
 
@@ -839,6 +840,7 @@ static void handle_key(GameState *gs, SDL_Keycode key)
     if (key == SDLK_ESCAPE) {
         if (gs->inventoryOpen) {
             inventory_return_cursor(&gs->inventory);
+            inventory_return_craft_slots(&gs->inventory);
             gs->inventoryOpen = false;
             player_set_controls_enabled(&gs->player, true);
             set_mouse_captured(gs, true);
@@ -848,8 +850,10 @@ static void handle_key(GameState *gs, SDL_Keycode key)
     }
 
     if (key == SDLK_e) {
-        if (gs->inventoryOpen)
+        if (gs->inventoryOpen) {
             inventory_return_cursor(&gs->inventory);
+            inventory_return_craft_slots(&gs->inventory);
+        }
 
         gs->inventoryOpen = !gs->inventoryOpen;
         player_set_controls_enabled(&gs->player, !gs->inventoryOpen);

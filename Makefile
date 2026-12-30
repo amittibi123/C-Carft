@@ -3,7 +3,7 @@ CC = cc
 UNAME_S := $(shell uname -s)
 
 CFLAGS = -D_XOPEN_SOURCE=700 -Wall -Wextra -g -MMD -MP \
-         -I. -Ientities -Iitems -Imodel -Iinventory \
+         -I. -Ientities -Iitems -Imodel -Iinventory -Iutils -Icraft \
          $(shell sdl2-config --cflags)
 
 LDFLAGS = $(shell sdl2-config --libs) -lSDL2_image -lm -pthread
@@ -31,7 +31,8 @@ SRCS = \
     items/itemEntity.c \
     model/model.c \
     inventory/inventory.c \
-    list.c \
+    utils/list.c \
+    utils/hashmap.c \
     main.c \
     manu.c \
     savegame.c\
@@ -40,7 +41,8 @@ SRCS = \
     structures.c \
     breaking.c \
     items/tools/tool.c \
-    items/tools/toolObject.c
+    items/tools/toolObject.c \
+    $(wildcard craft/*.c)
 
 OBJS = $(SRCS:%.c=$(BUILD_DIR)/%.o)
 DEPS = $(OBJS:.o=.d)
