@@ -186,15 +186,11 @@ static bool inventory_is_valid(const Inventory *inventory)
  * @param stack Stack to write.
  * @return true when the complete stack record was written.
  */
-static bool write_inventory_stack(FILE *file, const char *key, int index,
+static bool write_inventory_stack(FILE *file, const char *key,
                                   const ItemStack *stack)
 {
-    int result = index < 0
-        ? fprintf(file, "%s=%d,%u,%d\\n", key, (int)stack->type,
-                  stack->amount, stack->durability)
-        : fprintf(file, "%s%d=%d,%u,%d\\n", key, index, (int)stack->type,
-                  stack->amount, stack->durability);
-    return result >= 0;
+    return fprintf(file, "%s=%d,%u,%d\n", key, (int)stack->type,
+                   stack->amount, stack->durability) >= 0;
 }
 
 
@@ -202,30 +198,19 @@ static bool write_inventory_stack(FILE *file, const char *key, int index,
  * @brief Reads one inventory stack and rejects malformed or out-of-range values.
  * @param file Open metadata file.
  * @param key Expected field name.
- * @param index Expected stack index, or -1 for the cursor stack.
  * @param stack Destination stack.
  * @return true when the complete stack record is valid.
  */
-static bool read_inventory_stack(FILE *file, const char *key, int index,
-                                 ItemStack *stack)
+static bool read_inventory_stack(FILE *file, const char *key, ItemStack *stack)
 {
-    int actual_index = -1;
+    char actual_key[16];
     int type = 0;
     unsigned int amount = 0;
     int durability = 0;
 
-    int matched = index < 0
-        ? fscanf(file, "%15[^=]=%d,%u,%d\\n", (char[16]){0},
-                 &type, &amount, &durability)
-        : fscanf(file, "%15[^=]%d=%d,%u,%d\\n", (char[16]){0},
-                 &actual_index, &type, &amount, &durability);
-
-    if (matched != (index < 0 ? 3 : 4))
-        return false;
-
-    /* The field name is checked separately below using a small rewind-safe read. */
-    (void)key;
-    if (index >= 0 && actual_index != index)
+    if (fscanf(file, "%15[^=]=%d,%u,%d\n", actual_key,
+               &type, &amount, &durability) != 4 ||
+        strcmp(actual_key, key) != 0)
         return false;
 
     stack->type = (ItemType)type;
@@ -264,30 +249,36 @@ bool save_write_meta(const char *name, const SaveMeta *meta)
         return false;
 
     int ok = fprintf(file,
-        "SAVEGAME 2\\n"
-        "seed=%d\\n"
-        "scale=%d\\n"
-        "amplitude=%.9g\\n"
-        "hasPlayer=%d\\n"
-        "playerX=%.9g\\n"
-        "playerY=%.9g\\n"
-        "playerZ=%.9g\\n"
-        "hasInventory=%d\\n"
-        "selectedSlot=%d\\n",
+        "SAVEGAME 2\n"
+        "seed=%d\n"
+        "scale=%d\n"
+        "amplitude=%.9g\n"
+        "hasPlayer=%d\n"
+        "playerX=%.9g\n"
+        "playerY=%.9g\n"
+        "playerZ=%.9g\n"
+        "hasInventory=%d\n"
+        "selectedSlot=%d\n",
         meta->seed, meta->scale, (double)meta->amplitude,
         meta->hasPlayer ? 1 : 0,
         (double)meta->playerX, (double)meta->playerY,
         (double)meta->playerZ, meta->hasInventory ? 1 : 0,
         meta->inventory.selectedSlot) >= 0;
 
-    for (int i = 0; ok && i < INVENTORY_BAR_SIZE; i++)
-        ok = write_inventory_stack(file, "bar", i, &meta->inventory.bar[i]);
+    for (int i = 0; ok && i < INVENTORY_BAR_SIZE; i++) {
+        char key[16];
+        snprintf(key, sizeof(key), "bar%d", i);
+        ok = write_inventory_stack(file, key, &meta->inventory.bar[i]);
+    }
 
-    for (int i = 0; ok && i < INVENTORY_STORAGE_SIZE; i++)
-        ok = write_inventory_stack(file, "slot", i, &meta->inventory.slots[i]);
+    for (int i = 0; ok && i < INVENTORY_STORAGE_SIZE; i++) {
+        char key[16];
+        snprintf(key, sizeof(key), "slot%d", i);
+        ok = write_inventory_stack(file, key, &meta->inventory.slots[i]);
+    }
 
     if (ok)
-        ok = write_inventory_stack(file, "cursor", -1, &meta->inventory.cursorStack);
+        ok = write_inventory_stack(file, "cursor", &meta->inventory.cursorStack);
 
     if (fclose(file) != 0)
         ok = 0;
@@ -328,14 +319,14 @@ bool save_load_meta(const char *name, SaveMeta *meta)
     int has_player = 0;
     SaveMeta loaded = {0};
     int matched = fscanf(file,
-        "SAVEGAME %d\\n"
-        "seed=%d\\n"
-        "scale=%d\\n"
-        "amplitude=%f\\n"
-        "hasPlayer=%d\\n"
-        "playerX=%f\\n"
-        "playerY=%f\\n"
-        "playerZ=%f\\n",
+        "SAVEGAME %d\n"
+        "seed=%d\n"
+        "scale=%d\n"
+        "amplitude=%f\n"
+        "hasPlayer=%d\n"
+        "playerX=%f\n"
+        "playerY=%f\n"
+        "playerZ=%f\n",
         &version, &loaded.seed, &loaded.scale, &loaded.amplitude,
         &has_player, &loaded.playerX, &loaded.playerY, &loaded.playerZ);
 
@@ -347,24 +338,24 @@ bool save_load_meta(const char *name, SaveMeta *meta)
 
     if (valid && version == 2) {
         int has_inventory = 0;
-        valid = fscanf(file, "hasInventory=%d\\nselectedSlot=%d\\n",
+        valid = fscanf(file, "hasInventory=%d\nselectedSlot=%d\n",
                        &has_inventory, &loaded.inventory.selectedSlot) == 2 &&
                 (has_inventory == 0 || has_inventory == 1);
 
         for (int i = 0; valid && i < INVENTORY_BAR_SIZE; i++) {
-            char expected[16];
-            snprintf(expected, sizeof(expected), "bar%d", i);
-            valid = read_inventory_stack(file, expected, i, &loaded.inventory.bar[i]);
+            char key[16];
+            snprintf(key, sizeof(key), "bar%d", i);
+            valid = read_inventory_stack(file, key, &loaded.inventory.bar[i]);
         }
 
         for (int i = 0; valid && i < INVENTORY_STORAGE_SIZE; i++) {
-            char expected[16];
-            snprintf(expected, sizeof(expected), "slot%d", i);
-            valid = read_inventory_stack(file, expected, i, &loaded.inventory.slots[i]);
+            char key[16];
+            snprintf(key, sizeof(key), "slot%d", i);
+            valid = read_inventory_stack(file, key, &loaded.inventory.slots[i]);
         }
 
         if (valid)
-            valid = read_inventory_stack(file, "cursor", -1, &loaded.inventory.cursorStack);
+            valid = read_inventory_stack(file, "cursor", &loaded.inventory.cursorStack);
 
         loaded.hasInventory = has_inventory != 0;
         if (valid && loaded.hasInventory)
