@@ -383,11 +383,7 @@ static bool session_init(GameState *gs)
 
     if (gs->saveMeta.hasInventory) {
         gs->inventory = gs->saveMeta.inventory;   // מעתיק גם את המערכים
-    } else {
-        inventory_add_item(&gs->inventory, ITEM_TYPE_PICKAXE, 1);
-        inventory_add_item(&gs->inventory, ITEM_TYPE_AXE, 1);
-        inventory_add_item(&gs->inventory, ITEM_TYPE_SHOVEL, 1);
-    }
+    } 
 
     /* -------- Storage thread -------- */
 
