@@ -16,7 +16,7 @@ typedef struct {
 } SaveEntry;
 
 /**
- * @brief Stores world-generation settings, player position, and session-side inventory state associated with a save. The current metadata file format writes world settings and player position.
+ * @brief Stores world-generation settings, player position, and the inventory snapshot persisted in version 2 save metadata.
  */
 typedef struct {
     int seed;                 /* Seed used to generate the world terrain. */
@@ -26,10 +26,10 @@ typedef struct {
     float playerX;             /* Saved player X position in world coordinates. */
     float playerY;             /* Saved player Y position in world coordinates. */
     float playerZ;             /* Saved player Z position in world coordinates. */
-    bool hasInventory;         /* Whether the Inventory member has been populated by the current session. */
-    Inventory inventory;       /* Inventory snapshot held in memory by the session; save_write_meta does not currently serialize this member. */
-    ItemStack bar[INVENTORY_BAR_SIZE]; /* Additional hotbar stack storage retained in this structure; not currently written by save_write_meta. */
-    ItemStack slots[INVENTORY_STORAGE_SIZE]; /* Additional storage-slot data retained in this structure; not currently written by save_write_meta. */
+    bool hasInventory;         /* Whether the inventory snapshot contains saved player data. */
+    Inventory inventory;       /* Hotbar, storage, cursor stack, and selected slot persisted in version 2 metadata. */
+    ItemStack bar[INVENTORY_BAR_SIZE]; /* Legacy fields retained for source compatibility; not used by serialization. */
+    ItemStack slots[INVENTORY_STORAGE_SIZE]; /* Legacy fields retained for source compatibility; not used by serialization. */
 } SaveMeta;
 
 /**
@@ -81,7 +81,7 @@ void save_meta_defaults(SaveMeta *meta);
  */
 bool save_load_meta(const char *name, SaveMeta *meta);
 /**
- * @brief Validates and atomically replaces a save's metadata file using a temporary file.
+ * @brief Validates and atomically replaces a save's version 2 metadata, including the inventory snapshot, using a temporary file.
  * @param name Name of the save directory to update.
  * @param meta Metadata values to validate and write.
  * @return true when metadata was written successfully; otherwise false.

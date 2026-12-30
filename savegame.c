@@ -120,10 +120,10 @@ void save_meta_defaults(SaveMeta *meta)
     if (!meta)
         return;
 
+    *meta = (SaveMeta){0};
     meta->seed = (int)time(NULL);
     meta->scale = SAVE_DEFAULT_SCALE;
     meta->amplitude = SAVE_DEFAULT_AMPLITUDE;
-    meta->hasPlayer = false;
     meta->playerX = 4.0f;
     meta->playerY = 60.0f;
     meta->playerZ = 12.0f;
@@ -134,11 +134,104 @@ void save_meta_defaults(SaveMeta *meta)
  * @brief Validates and writes save metadata through a temporary file before replacing the metadata file. Returns true on success.
  * @param name Name of the save folder. @param meta Metadata values to write. @return true if metadata was written successfully, otherwise false.
  */
+static bool item_stack_is_valid(const ItemStack *stack)
+{
+    if (!stack || stack->type < ITEM_TYPE_NONE || stack->type >= ITEM_TYPE_AMOUNT)
+        return false;
+
+    if (stack->type == ITEM_TYPE_NONE)
+        return stack->amount == 0 && stack->durability == 0;
+
+    if (stack->amount == 0 || stack->amount > ITEM_STACK_MAX)
+        return false;
+
+    if (stack->type >= ITEM_TYPE_PICKAXE)
+        return stack->amount == 1 &&
+               stack->durability > 0 &&
+               stack->durability <= TOOL_DURABILITY;
+
+    return stack->durability == 0;
+}
+
+
+/**
+ * @brief Checks that every stack and the selected hotbar index form a valid inventory.
+ * @param inventory Inventory snapshot to validate.
+ * @return true when all inventory fields are valid.
+ */
+static bool inventory_is_valid(const Inventory *inventory)
+{
+    if (!inventory || inventory->selectedSlot < 0 ||
+        inventory->selectedSlot >= INVENTORY_BAR_SIZE ||
+        !item_stack_is_valid(&inventory->cursorStack))
+        return false;
+
+    for (int i = 0; i < INVENTORY_BAR_SIZE; i++)
+        if (!item_stack_is_valid(&inventory->bar[i]))
+            return false;
+
+    for (int i = 0; i < INVENTORY_STORAGE_SIZE; i++)
+        if (!item_stack_is_valid(&inventory->slots[i]))
+            return false;
+
+    return true;
+}
+
+
+/**
+ * @brief Writes one inventory stack using a stable text representation.
+ * @param file Open metadata file.
+ * @param key Name of the stack field.
+ * @param index Stack index, or -1 for the cursor stack.
+ * @param stack Stack to write.
+ * @return true when the complete stack record was written.
+ */
+static bool write_inventory_stack(FILE *file, const char *key,
+                                  const ItemStack *stack)
+{
+    return fprintf(file, "%s=%d,%u,%d\n", key, (int)stack->type,
+                   stack->amount, stack->durability) >= 0;
+}
+
+
+/**
+ * @brief Reads one inventory stack and rejects malformed or out-of-range values.
+ * @param file Open metadata file.
+ * @param key Expected field name.
+ * @param stack Destination stack.
+ * @return true when the complete stack record is valid.
+ */
+static bool read_inventory_stack(FILE *file, const char *key, ItemStack *stack)
+{
+    char actual_key[16];
+    int type = 0;
+    unsigned int amount = 0;
+    int durability = 0;
+
+    if (fscanf(file, "%15[^=]=%d,%u,%d\n", actual_key,
+               &type, &amount, &durability) != 4 ||
+        strcmp(actual_key, key) != 0)
+        return false;
+
+    stack->type = (ItemType)type;
+    stack->amount = amount;
+    stack->durability = durability;
+    return item_stack_is_valid(stack);
+}
+
+
+/**
+ * @brief Validates and atomically writes world metadata and the complete inventory snapshot.
+ * @param name Save-folder name.
+ * @param meta Metadata and inventory values to write.
+ * @return true when the metadata file was written successfully.
+ */
 bool save_write_meta(const char *name, const SaveMeta *meta)
 {
     if (!meta || !save_name_is_valid(name) || meta->scale <= 0 ||
         !isfinite(meta->amplitude) || !isfinite(meta->playerX) ||
-        !isfinite(meta->playerY) || !isfinite(meta->playerZ))
+        !isfinite(meta->playerY) || !isfinite(meta->playerZ) ||
+        !inventory_is_valid(&meta->inventory))
         return false;
 
     char folder[512];
@@ -156,18 +249,36 @@ bool save_write_meta(const char *name, const SaveMeta *meta)
         return false;
 
     int ok = fprintf(file,
-        "SAVEGAME 1\n"
+        "SAVEGAME 2\n"
         "seed=%d\n"
         "scale=%d\n"
         "amplitude=%.9g\n"
         "hasPlayer=%d\n"
         "playerX=%.9g\n"
         "playerY=%.9g\n"
-        "playerZ=%.9g\n",
+        "playerZ=%.9g\n"
+        "hasInventory=%d\n"
+        "selectedSlot=%d\n",
         meta->seed, meta->scale, (double)meta->amplitude,
         meta->hasPlayer ? 1 : 0,
         (double)meta->playerX, (double)meta->playerY,
-        (double)meta->playerZ) >= 0;
+        (double)meta->playerZ, meta->hasInventory ? 1 : 0,
+        meta->inventory.selectedSlot) >= 0;
+
+    for (int i = 0; ok && i < INVENTORY_BAR_SIZE; i++) {
+        char key[16];
+        snprintf(key, sizeof(key), "bar%d", i);
+        ok = write_inventory_stack(file, key, &meta->inventory.bar[i]);
+    }
+
+    for (int i = 0; ok && i < INVENTORY_STORAGE_SIZE; i++) {
+        char key[16];
+        snprintf(key, sizeof(key), "slot%d", i);
+        ok = write_inventory_stack(file, key, &meta->inventory.slots[i]);
+    }
+
+    if (ok)
+        ok = write_inventory_stack(file, "cursor", &meta->inventory.cursorStack);
 
     if (fclose(file) != 0)
         ok = 0;
@@ -185,8 +296,10 @@ bool save_write_meta(const char *name, const SaveMeta *meta)
 
 
 /**
- * @brief Loads and validates version 1 metadata from a save folder, assigning the output structure only after the complete record is valid.
- * @param name Name of the save folder. @param meta Destination for the loaded metadata. @return true if valid metadata was loaded, otherwise false.
+ * @brief Loads version 1 or 2 metadata, initializing absent inventory data and validating version 2 inventory records.
+ * @param name Save-folder name.
+ * @param meta Destination metadata structure.
+ * @return true when a supported and valid metadata record was loaded.
  */
 bool save_load_meta(const char *name, SaveMeta *meta)
 {
@@ -204,7 +317,7 @@ bool save_load_meta(const char *name, SaveMeta *meta)
 
     int version = 0;
     int has_player = 0;
-    SaveMeta loaded;
+    SaveMeta loaded = {0};
     int matched = fscanf(file,
         "SAVEGAME %d\n"
         "seed=%d\n"
@@ -216,12 +329,41 @@ bool save_load_meta(const char *name, SaveMeta *meta)
         "playerZ=%f\n",
         &version, &loaded.seed, &loaded.scale, &loaded.amplitude,
         &has_player, &loaded.playerX, &loaded.playerY, &loaded.playerZ);
-    fclose(file);
 
-    if (matched != 8 || version != 1 || loaded.scale <= 0 ||
-        (has_player != 0 && has_player != 1) ||
-        !isfinite(loaded.amplitude) || !isfinite(loaded.playerX) ||
-        !isfinite(loaded.playerY) || !isfinite(loaded.playerZ))
+    bool valid = matched == 8 && (version == 1 || version == 2) &&
+        loaded.scale > 0 &&
+        (has_player == 0 || has_player == 1) &&
+        isfinite(loaded.amplitude) && isfinite(loaded.playerX) &&
+        isfinite(loaded.playerY) && isfinite(loaded.playerZ);
+
+    if (valid && version == 2) {
+        int has_inventory = 0;
+        valid = fscanf(file, "hasInventory=%d\nselectedSlot=%d\n",
+                       &has_inventory, &loaded.inventory.selectedSlot) == 2 &&
+                (has_inventory == 0 || has_inventory == 1);
+
+        for (int i = 0; valid && i < INVENTORY_BAR_SIZE; i++) {
+            char key[16];
+            snprintf(key, sizeof(key), "bar%d", i);
+            valid = read_inventory_stack(file, key, &loaded.inventory.bar[i]);
+        }
+
+        for (int i = 0; valid && i < INVENTORY_STORAGE_SIZE; i++) {
+            char key[16];
+            snprintf(key, sizeof(key), "slot%d", i);
+            valid = read_inventory_stack(file, key, &loaded.inventory.slots[i]);
+        }
+
+        if (valid)
+            valid = read_inventory_stack(file, "cursor", &loaded.inventory.cursorStack);
+
+        loaded.hasInventory = has_inventory != 0;
+        if (valid)
+            valid = inventory_is_valid(&loaded.inventory);
+    }
+
+    fclose(file);
+    if (!valid)
         return false;
 
     loaded.hasPlayer = has_player != 0;
