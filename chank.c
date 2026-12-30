@@ -315,7 +315,7 @@ void chank_gen(
                     surface_y + 10 < CHANK_HIGHT) {
 
                     structure_generate(
-                        &c,
+                        c,
                         STRUCTURE_TREE,
                         x,
                         surface_y + 1,
