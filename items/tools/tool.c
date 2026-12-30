@@ -110,6 +110,7 @@ static bool axe_is_effective(BlockType block)
     case BLOCK_CHEST:
     case BLOCK_CABINET:
     case BLOCK_BARREL:
+    case BLOCK_CRAFTING_TABLE:
         return true;
     default:
         return false;

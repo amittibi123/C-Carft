@@ -21,6 +21,7 @@
 #include "manu.h"
 #include "savegame.h"
 #include "breaking.h"
+#include "blockObject.h"
 
 #define SCREEN_W 1600
 #define SCREEN_H 900
@@ -169,6 +170,12 @@ static void handle_key(GameState *gs, SDL_Keycode key);
  * @return void. Updates the inventory or uses the currently selected item when permitted.
  */
 static void handle_mouse_button(GameState *gs, const SDL_MouseButtonEvent *button);
+/**
+ * @brief Uses the block the player is looking at, such as opening a crafting table.
+ * @param gs Active application and session state.
+ * @return true if a usable block handled the click; otherwise false.
+ */
+static bool use_targeted_block(GameState *gs);
 /**
  * @brief Updates block-breaking progress while the player is holding the left mouse button.
  * @param gs Active application and session state containing the player, world, inventory, and breaking state.
@@ -884,6 +891,14 @@ static void handle_mouse_button(GameState *gs, const SDL_MouseButtonEvent *butto
                 gs->windowWidth,
                 gs->windowHeight
             );
+        } else if (button->button == SDL_BUTTON_RIGHT) {
+            inventory_handle_right_click(
+                &gs->inventory,
+                button->x,
+                button->y,
+                gs->windowWidth,
+                gs->windowHeight
+            );
         }
         return;
     }
@@ -895,8 +910,32 @@ static void handle_mouse_button(GameState *gs, const SDL_MouseButtonEvent *butto
     if (button->button != SDL_BUTTON_RIGHT)
         return;
 
+    /* A usable block takes the click before the held item does. */
+    if (use_targeted_block(gs))
+        return;
+
     ItemType heldItem = inventory_get_selected_item(&gs->inventory);
 
     if (item_object_use(&gs->itemObject, heldItem, &gs->player, &gs->world))
         inventory_consume_selected(&gs->inventory, 1);
+}
+
+/**
+ * @brief Uses the block the player is looking at, such as opening a crafting table.
+ * @param gs Active application and session state.
+ * @return true if a usable block handled the click; otherwise false.
+ */
+static bool use_targeted_block(GameState *gs)
+{
+    if (!player_raycast(&gs->player, &gs->world, BREAK_REACH))
+        return false;
+
+    if (block_object_use(gs->player.raycast.blockType) != BLOCK_ACTION_OPEN_CRAFTING)
+        return false;
+
+    inventory_open_crafting_table(&gs->inventory);
+    gs->inventoryOpen = true;
+    player_set_controls_enabled(&gs->player, false);
+    set_mouse_captured(gs, false);
+    return true;
 }

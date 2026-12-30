@@ -3,13 +3,13 @@
 
 #include "../items/item.h"
 #include "../items/itemObject.h"
+#include "craft.h"
 
 #include <stdbool.h>
 
 #define INVENTORY_BAR_SIZE 9
 #define INVENTORY_STORAGE_SIZE 30
 #define INVENTORY_CRAFT_WIDTH 2
-#define INVENTORY_CRAFT_SIZE (INVENTORY_CRAFT_WIDTH * INVENTORY_CRAFT_WIDTH)
 #define ITEM_STACK_MAX 64
 #define TOOL_DURABILITY 250   /* blocks a new tool can break */
 
@@ -24,7 +24,8 @@ typedef struct {
 typedef struct {
     ItemStack bar[INVENTORY_BAR_SIZE];       /**< Items in the quick-access hotbar. */
     ItemStack slots[INVENTORY_STORAGE_SIZE]; /**< Items in the main storage grid. */
-    ItemStack craftSlots[INVENTORY_CRAFT_SIZE]; /**< Ingredients in the 2x2 crafting grid, row by row. */
+    ItemStack craftSlots[CRAFT_GRID_SIZE];   /**< Ingredients by 3x3 cell, row by row; 2x2 crafting uses the top-left cells. */
+    bool largeCraft;                         /**< Whether the 3x3 crafting table grid is shown. */
     ItemStack craftResult;                   /**< Preview of the craftable stack; empty when no recipe matches. */
     ItemStack cursorStack;                   /**< Stack currently held by the inventory cursor. */
     int selectedSlot;                        /**< Index of the selected hotbar slot. */
@@ -86,6 +87,13 @@ void inventory_wear_selected_tool(Inventory *inventory);
  */
 void inventory_return_cursor(Inventory *inventory);
 /**
+ * @brief Switches to the 3x3 grid of a crafting table.
+ *        inventory_return_craft_slots switches back to 2x2.
+ * @param inventory Inventory to update.
+ * @return void.
+ */
+void inventory_open_crafting_table(Inventory *inventory);
+/**
  * @brief Moves the crafting ingredients back to storage or the hotbar.
  *        A stack that does not fit stays in its crafting slot.
  * @param inventory Inventory whose crafting slots should be emptied.
@@ -102,6 +110,18 @@ void inventory_return_craft_slots(Inventory *inventory);
  * @return void.
  */
 void inventory_handle_click(Inventory *inventory, int mouseX, int mouseY, int screenWidth, int screenHeight);
+/**
+ * @brief Places one item from the cursor into the slot under the mouse.
+ *        The slot must be empty or hold the same item with room left.
+ * @param inventory Inventory to update.
+ * @param mouseX Mouse x coordinate.
+ * @param mouseY Mouse y coordinate.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @return void.
+ */
+void inventory_handle_right_click(Inventory *inventory, int mouseX, int mouseY,
+                                  int screenWidth, int screenHeight);
 /**
  * @brief Renders the hotbar and optionally the full inventory panel.
  * @param inventory Inventory state to render.
