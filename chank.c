@@ -42,6 +42,45 @@ static unsigned int structure_hash(int x, int z, int seed)
     return h ^ (h >> 16);
 }
 
+/**
+ * @brief Generates a 3D coordinate hash from a seed.
+ * @param seed Initial seed.
+ * @param x X coordinate.
+ * @param y Y coordinate.
+ * @param z Z coordinate.
+ * @return Hash value for the given seed and coordinates.
+ */
+unsigned int hash_3d(unsigned int seed, int x, int y, int z)
+{
+    unsigned int h = seed;
+
+    h ^= (unsigned int)x * 73856093u;
+    h ^= (unsigned int)y * 19349663u;
+    h ^= (unsigned int)z * 83492791u;
+
+    h ^= h >> 16;
+    h *= 2246822519u;
+    h ^= h >> 13;
+    h *= 3266489917u;
+    h ^= h >> 16;
+
+    return h;
+}
+
+/**
+ * @brief Generates a pseudo-random number from a seed.
+ * @param seed The current seed.
+ * @return The next pseudo-random number.
+ */
+uint64_t hash_seed(uint64_t seed)
+{
+    seed ^= seed << 13;
+    seed ^= seed >> 7;
+    seed ^= seed << 17;
+
+    return seed;
+}
+
 /* -------------------- Noise Utilities -------------------- */
 
 
@@ -105,6 +144,59 @@ static float value_noise_2d(
 
 
 /* -------------------- Chunk Generation -------------------- */
+
+/**
+ * @brief Generates an iron vein around a starting position.
+ * @param c Chunk to modify.
+ * @param x Starting local X coordinate.
+ * @param y Starting Y coordinate.
+ * @param z Starting local Z coordinate.
+ * @param seed Random seed for the vein.
+ */
+static void generate_iron_vein(
+    Chank *c,
+    int x,
+    int y,
+    int z,
+    unsigned int seed
+)
+{
+    unsigned int random = seed;
+
+    int length = 4 + (random % 5);
+
+    for (int i = 0; i < length; i++) {
+
+        random = (unsigned int)hash_seed(random);
+
+        int dx = (int)(random % 3) - 1;
+
+        random = (unsigned int)hash_seed(random);
+
+        int dy = (int)(random % 3) - 1;
+
+        random = (unsigned int)hash_seed(random);
+
+        int dz = (int)(random % 3) - 1;
+
+        x += dx;
+        y += dy;
+        z += dz;
+
+        if (x < 0 || x >= CHANK_SIZE ||
+            z < 0 || z >= CHANK_SIZE ||
+            y < 0 || y >= CHANK_HIGHT)
+            continue;
+
+        c->blocks[x][z][y] = block_create_typed(
+            c->startX + x,
+            y,
+            c->startZ + z,
+            1.0f,
+            BLOCK_IRON_ORE
+        );
+    }
+}
 
 
 /**
@@ -187,6 +279,20 @@ Chank chank_gen(
                     type = BLOCK_DIRT;
                 }
                 else {
+                    unsigned int hash = hash_3d(seed, wx, y, wz);
+
+                    if (hash % 60 == 0 &&
+                        y <= 40 &&
+                        y < surface_y - 5) {
+                        generate_iron_vein(
+                            &c,
+                            x,
+                            y,
+                            z,
+                            hash
+                        );
+                    }
+
                     type = BLOCK_STONE;
                 }
 
@@ -213,7 +319,7 @@ Chank chank_gen(
                         z,
                         hash
                     );
-                    }
+                }
             }
         }
     }
