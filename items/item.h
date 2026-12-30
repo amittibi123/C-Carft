@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include "world.h"
 #include "player.h"
-#include "../list.h"
+#include "list.h"
 
 struct ItemObject;
 

@@ -8,6 +8,8 @@
 
 #define INVENTORY_BAR_SIZE 9
 #define INVENTORY_STORAGE_SIZE 30
+#define INVENTORY_CRAFT_WIDTH 2
+#define INVENTORY_CRAFT_SIZE (INVENTORY_CRAFT_WIDTH * INVENTORY_CRAFT_WIDTH)
 #define ITEM_STACK_MAX 64
 #define TOOL_DURABILITY 250   /* blocks a new tool can break */
 
@@ -18,10 +20,12 @@ typedef struct {
     int durability;           /**< Remaining durability; used for tools only. */
 } ItemStack;
 
-/** Stores the player's hotbar, storage slots, and currently held stack. */
+/** Stores the player's hotbar, storage slots, crafting slots, and currently held stack. */
 typedef struct {
     ItemStack bar[INVENTORY_BAR_SIZE];       /**< Items in the quick-access hotbar. */
     ItemStack slots[INVENTORY_STORAGE_SIZE]; /**< Items in the main storage grid. */
+    ItemStack craftSlots[INVENTORY_CRAFT_SIZE]; /**< Ingredients in the 2x2 crafting grid, row by row. */
+    ItemStack craftResult;                   /**< Preview of the craftable stack; empty when no recipe matches. */
     ItemStack cursorStack;                   /**< Stack currently held by the inventory cursor. */
     int selectedSlot;                        /**< Index of the selected hotbar slot. */
 } Inventory;
@@ -82,7 +86,14 @@ void inventory_wear_selected_tool(Inventory *inventory);
  */
 void inventory_return_cursor(Inventory *inventory);
 /**
- * @brief Handles a click on a hotbar or storage slot.
+ * @brief Moves the crafting ingredients back to storage or the hotbar.
+ *        A stack that does not fit stays in its crafting slot.
+ * @param inventory Inventory whose crafting slots should be emptied.
+ * @return void.
+ */
+void inventory_return_craft_slots(Inventory *inventory);
+/**
+ * @brief Handles a click on a hotbar, storage, crafting, or crafting result slot.
  * @param inventory Inventory to update.
  * @param mouseX Mouse x coordinate.
  * @param mouseY Mouse y coordinate.
