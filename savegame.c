@@ -231,7 +231,7 @@ bool save_write_meta(const char *name, const SaveMeta *meta)
     if (!meta || !save_name_is_valid(name) || meta->scale <= 0 ||
         !isfinite(meta->amplitude) || !isfinite(meta->playerX) ||
         !isfinite(meta->playerY) || !isfinite(meta->playerZ) ||
-        (meta->hasInventory && !inventory_is_valid(&meta->inventory)))
+        !inventory_is_valid(&meta->inventory))
         return false;
 
     char folder[512];
