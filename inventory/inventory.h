@@ -111,6 +111,18 @@ void inventory_return_craft_slots(Inventory *inventory);
  */
 void inventory_handle_click(Inventory *inventory, int mouseX, int mouseY, int screenWidth, int screenHeight);
 /**
+ * @brief Places one item from the cursor into the slot under the mouse.
+ *        The slot must be empty or hold the same item with room left.
+ * @param inventory Inventory to update.
+ * @param mouseX Mouse x coordinate.
+ * @param mouseY Mouse y coordinate.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @return void.
+ */
+void inventory_handle_right_click(Inventory *inventory, int mouseX, int mouseY,
+                                  int screenWidth, int screenHeight);
+/**
  * @brief Renders the hotbar and optionally the full inventory panel.
  * @param inventory Inventory state to render.
  * @param itemObject Item icon resources.

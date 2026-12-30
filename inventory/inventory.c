@@ -601,6 +601,60 @@ static bool point_in_slot(int mouseX, int mouseY, int x, int y)
 }
 
 /**
+ * @brief Finds the hotbar, storage, or crafting slot under the mouse.
+ * @param inventory Inventory owning the slots.
+ * @param mouseX Mouse x coordinate.
+ * @param mouseY Mouse y coordinate.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @param isCraftSlot Receives whether the slot belongs to the crafting grid.
+ * @return The stack of the slot, or NULL if there is no slot under the mouse.
+ */
+static ItemStack *slot_at(Inventory *inventory, int mouseX, int mouseY,
+                          int screenWidth, int screenHeight, bool *isCraftSlot)
+{
+    *isCraftSlot = false;
+
+    int startX, y;
+    hotbar_geometry(screenWidth, screenHeight, &startX, &y);
+
+    for (int i = 0; i < INVENTORY_BAR_SIZE; i++) {
+        int slotX = startX + i * (SLOT_SIZE + SLOT_GAP);
+        if (point_in_slot(mouseX, mouseY, slotX, y))
+            return &inventory->bar[i];
+    }
+
+    int gridX, gridY;
+    storage_geometry(screenWidth, screenHeight, &gridX, &gridY);
+
+    for (int i = 0; i < INVENTORY_STORAGE_SIZE; i++) {
+        int column = i % GRID_COLUMNS;
+        int row = i / GRID_COLUMNS;
+        int slotX = gridX + column * (SLOT_SIZE + SLOT_GAP);
+        int slotY = gridY + row * (SLOT_SIZE + SLOT_GAP);
+
+        if (point_in_slot(mouseX, mouseY, slotX, slotY))
+            return &inventory->slots[i];
+    }
+
+    int craftX, craftY, resultX, resultY;
+    int width = craft_width(inventory);
+    craft_geometry(screenWidth, screenHeight, width, &craftX, &craftY, &resultX, &resultY);
+
+    for (int i = 0; i < width * width; i++) {
+        int slotX = craftX + (i % width) * (SLOT_SIZE + SLOT_GAP);
+        int slotY = craftY + (i / width) * (SLOT_SIZE + SLOT_GAP);
+
+        if (point_in_slot(mouseX, mouseY, slotX, slotY)) {
+            *isCraftSlot = true;
+            return &inventory->craftSlots[(i / width) * CRAFT_GRID_WIDTH + i % width];
+        }
+    }
+
+    return NULL;
+}
+
+/**
  * @brief Handles a mouse click on a hotbar, storage, crafting, or crafting result slot.
  * @param inventory Inventory to update.
  * @param mouseX Mouse x coordinate.
@@ -614,51 +668,62 @@ void inventory_handle_click(Inventory *inventory, int mouseX, int mouseY, int sc
     if (!inventory)
         return;
 
-    int startX, y;
-    hotbar_geometry(screenWidth, screenHeight, &startX, &y);
+    bool isCraftSlot;
+    ItemStack *slot = slot_at(inventory, mouseX, mouseY, screenWidth, screenHeight, &isCraftSlot);
 
-    for (int i = 0; i < INVENTORY_BAR_SIZE; i++) {
-        int slotX = startX + i * (SLOT_SIZE + SLOT_GAP);
-        if (point_in_slot(mouseX, mouseY, slotX, y)) {
-            swap_stack(&inventory->cursorStack, &inventory->bar[i]);
-            return;
-        }
-    }
+    if (slot) {
+        swap_stack(&inventory->cursorStack, slot);
 
-    int gridX, gridY;
-    storage_geometry(screenWidth, screenHeight, &gridX, &gridY);
-
-    for (int i = 0; i < INVENTORY_STORAGE_SIZE; i++) {
-        int column = i % GRID_COLUMNS;
-        int row = i / GRID_COLUMNS;
-        int slotX = gridX + column * (SLOT_SIZE + SLOT_GAP);
-        int slotY = gridY + row * (SLOT_SIZE + SLOT_GAP);
-
-        if (point_in_slot(mouseX, mouseY, slotX, slotY)) {
-            swap_stack(&inventory->cursorStack, &inventory->slots[i]);
-            return;
-        }
+        if (isCraftSlot)
+            update_craft_result(inventory);
+        return;
     }
 
     int craftX, craftY, resultX, resultY;
-    int width = craft_width(inventory);
-    craft_geometry(screenWidth, screenHeight, width, &craftX, &craftY, &resultX, &resultY);
-
-    for (int i = 0; i < width * width; i++) {
-        int slotX = craftX + (i % width) * (SLOT_SIZE + SLOT_GAP);
-        int slotY = craftY + (i / width) * (SLOT_SIZE + SLOT_GAP);
-
-        if (point_in_slot(mouseX, mouseY, slotX, slotY)) {
-            int cell = (i / width) * CRAFT_GRID_WIDTH + i % width;
-
-            swap_stack(&inventory->cursorStack, &inventory->craftSlots[cell]);
-            update_craft_result(inventory);
-            return;
-        }
-    }
+    craft_geometry(screenWidth, screenHeight, craft_width(inventory),
+                   &craftX, &craftY, &resultX, &resultY);
 
     if (point_in_slot(mouseX, mouseY, resultX, resultY))
         take_craft_result(inventory);
+}
+
+/**
+ * @brief Places one item from the cursor into the slot under the mouse.
+ *        The slot must be empty or hold the same item with room left.
+ * @param inventory Inventory to update.
+ * @param mouseX Mouse x coordinate.
+ * @param mouseY Mouse y coordinate.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @return void.
+ */
+void inventory_handle_right_click(Inventory *inventory, int mouseX, int mouseY,
+                                  int screenWidth, int screenHeight)
+{
+    if (!inventory || stack_is_empty(&inventory->cursorStack))
+        return;
+
+    bool isCraftSlot;
+    ItemStack *slot = slot_at(inventory, mouseX, mouseY, screenWidth, screenHeight, &isCraftSlot);
+    if (!slot)
+        return;
+
+    ItemStack *cursor = &inventory->cursorStack;
+
+    if (stack_is_empty(slot)) {
+        *slot = *cursor;   /* copies the durability of a tool */
+        slot->amount = 1;
+    } else if (slot->type == cursor->type && slot->amount < stack_max(slot->type)) {
+        slot->amount++;
+    } else {
+        return;
+    }
+
+    if (--cursor->amount == 0)
+        *cursor = empty_stack();
+
+    if (isCraftSlot)
+        update_craft_result(inventory);
 }
 
 /**

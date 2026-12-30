@@ -891,6 +891,14 @@ static void handle_mouse_button(GameState *gs, const SDL_MouseButtonEvent *butto
                 gs->windowWidth,
                 gs->windowHeight
             );
+        } else if (button->button == SDL_BUTTON_RIGHT) {
+            inventory_handle_right_click(
+                &gs->inventory,
+                button->x,
+                button->y,
+                gs->windowWidth,
+                gs->windowHeight
+            );
         }
         return;
     }
