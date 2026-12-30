@@ -66,5 +66,6 @@ run: $(TARGET)
 
 clean:
 	rm -rf $(BUILD_DIR) $(TARGET)
+	rm -r saves
 
 .PHONY: all run clean

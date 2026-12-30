@@ -501,7 +501,7 @@ bool menu_run(SDL_Window *window, int width, int height,
 
         draw_background(width, height);
         float center = (float)width * 0.5f;
-        draw_centered_text(center, 70.0f, 7.0f, "BLOCK GAME");
+        draw_centered_text(center, 70.0f, 7.0f, "C-Carft");
         draw_centered_text(center, 132.0f, 2.0f, "A WORLD OF YOUR OWN");
 
         if (screen == MENU_MAIN) {
