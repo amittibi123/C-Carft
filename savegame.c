@@ -358,7 +358,7 @@ bool save_load_meta(const char *name, SaveMeta *meta)
             valid = read_inventory_stack(file, "cursor", &loaded.inventory.cursorStack);
 
         loaded.hasInventory = has_inventory != 0;
-        if (valid && loaded.hasInventory)
+        if (valid)
             valid = inventory_is_valid(&loaded.inventory);
     }
 
