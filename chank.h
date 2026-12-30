@@ -27,6 +27,6 @@ typedef struct {
  * @param amplitude Maximum height contribution from the noise value.
  * @return The generated chunk by value.
  */
-void chank_gen(List *world, Chank *chunk, int startX, int startY, int startZ, const int seed, const int scale, const float amplitude);
+Chank chank_gen(List *world, int startX, int startY, int startZ, const int seed, const int scale, const float amplitude);
 
 #endif

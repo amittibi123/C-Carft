@@ -70,7 +70,7 @@ void world_storage_wait(World *world);
  * @param chunk Chunk input used by this function.
  * @return void.
  */
-void world_add_chunk(World *world, const Chank *chunk);
+void world_add_chunk(World *world, Chank chunk);
 /**
  * @brief World Has Chunk At.
  * @param world World input used by this function.
