@@ -60,13 +60,32 @@ void shovel_init(Shovel *shovel);
 float tool_get_damage(const Tool *tool, BlockType block, float handDamage);
 
 /**
+ * @brief Initializes a stone pickaxe, a faster pickaxe.
+ * @param pickaxe Pickaxe instance to initialize.
+ * @return void.
+ */
+void stone_pickaxe_init(Pickaxe *pickaxe);
+/**
+ * @brief Initializes a stone axe, a faster axe.
+ * @param axe Axe instance to initialize.
+ * @return void.
+ */
+void stone_axe_init(Axe *axe);
+/**
+ * @brief Initializes a stone shovel, a faster shovel.
+ * @param shovel Shovel instance to initialize.
+ * @return void.
+ */
+void stone_shovel_init(Shovel *shovel);
+
+/**
  * Checks whether an item type identifies one of the supported tools.
  * @param type Item type to check.
  * @return true when the type is a tool; otherwise false.
  */
 static inline bool item_type_is_tool(ItemType type)
 {
-    return type >= ITEM_TYPE_PICKAXE && type < ITEM_TYPE_AMOUNT;
+    return type >= ITEM_TYPE_PICKAXE && type <= ITEM_TYPE_STONE_SHOVEL;
 }
 
 #endif

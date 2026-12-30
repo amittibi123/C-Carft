@@ -78,6 +78,9 @@ void inventory_init(Inventory *inventory, bool isFirstTime)
     inventory->craftResult = empty_stack();
     inventory->cursorStack = empty_stack();
     inventory->selectedSlot = 0;
+    inventory->dragging = false;
+    inventory->dragCount = 0;
+    inventory->lastClickSlot = -1;
 }
 
 /**
@@ -287,6 +290,9 @@ void inventory_return_cursor(Inventory *inventory)
     if (!inventory)
         return;
 
+    /* The inventory is closing, so a drag in progress is cancelled. */
+    inventory->dragging = false;
+    inventory->lastClickSlot = -1;
     return_stack(inventory, &inventory->cursorStack);
 }
 
@@ -601,27 +607,42 @@ static bool point_in_slot(int mouseX, int mouseY, int x, int y)
 }
 
 /**
+ * @brief Gets the stack of a slot id.
+ * @param inventory Inventory owning the slots.
+ * @param id Slot id from 0 to INVENTORY_SLOT_COUNT - 1.
+ * @return The stack of the slot.
+ */
+static ItemStack *slot_stack(Inventory *inventory, int id)
+{
+    if (id < INVENTORY_BAR_SIZE)
+        return &inventory->bar[id];
+
+    id -= INVENTORY_BAR_SIZE;
+    if (id < INVENTORY_STORAGE_SIZE)
+        return &inventory->slots[id];
+
+    return &inventory->craftSlots[id - INVENTORY_STORAGE_SIZE];
+}
+
+/**
  * @brief Finds the hotbar, storage, or crafting slot under the mouse.
  * @param inventory Inventory owning the slots.
  * @param mouseX Mouse x coordinate.
  * @param mouseY Mouse y coordinate.
  * @param screenWidth Screen width in pixels.
  * @param screenHeight Screen height in pixels.
- * @param isCraftSlot Receives whether the slot belongs to the crafting grid.
- * @return The stack of the slot, or NULL if there is no slot under the mouse.
+ * @return The slot id, or -1 if there is no slot under the mouse.
  */
-static ItemStack *slot_at(Inventory *inventory, int mouseX, int mouseY,
-                          int screenWidth, int screenHeight, bool *isCraftSlot)
+static int slot_at(const Inventory *inventory, int mouseX, int mouseY,
+                   int screenWidth, int screenHeight)
 {
-    *isCraftSlot = false;
-
     int startX, y;
     hotbar_geometry(screenWidth, screenHeight, &startX, &y);
 
     for (int i = 0; i < INVENTORY_BAR_SIZE; i++) {
         int slotX = startX + i * (SLOT_SIZE + SLOT_GAP);
         if (point_in_slot(mouseX, mouseY, slotX, y))
-            return &inventory->bar[i];
+            return i;
     }
 
     int gridX, gridY;
@@ -634,7 +655,7 @@ static ItemStack *slot_at(Inventory *inventory, int mouseX, int mouseY,
         int slotY = gridY + row * (SLOT_SIZE + SLOT_GAP);
 
         if (point_in_slot(mouseX, mouseY, slotX, slotY))
-            return &inventory->slots[i];
+            return INVENTORY_BAR_SIZE + i;
     }
 
     int craftX, craftY, resultX, resultY;
@@ -645,17 +666,166 @@ static ItemStack *slot_at(Inventory *inventory, int mouseX, int mouseY,
         int slotX = craftX + (i % width) * (SLOT_SIZE + SLOT_GAP);
         int slotY = craftY + (i / width) * (SLOT_SIZE + SLOT_GAP);
 
-        if (point_in_slot(mouseX, mouseY, slotX, slotY)) {
-            *isCraftSlot = true;
-            return &inventory->craftSlots[(i / width) * CRAFT_GRID_WIDTH + i % width];
-        }
+        if (point_in_slot(mouseX, mouseY, slotX, slotY))
+            return INVENTORY_BAR_SIZE + INVENTORY_STORAGE_SIZE +
+                   (i / width) * CRAFT_GRID_WIDTH + i % width;
     }
 
-    return NULL;
+    return -1;
 }
 
 /**
- * @brief Handles a mouse click on a hotbar, storage, crafting, or crafting result slot.
+ * @brief Checks whether items of the held stack can be added to a slot.
+ * @param slot Destination stack.
+ * @param held Stack being placed; must not be empty.
+ * @return true if the slot is empty or holds the same type with room left.
+ */
+static bool slot_accepts(const ItemStack *slot, const ItemStack *held)
+{
+    return stack_is_empty(slot) ||
+           (slot->type == held->type && slot->amount < stack_max(slot->type));
+}
+
+/**
+ * @brief Moves up to an amount of items between stacks that are compatible.
+ * @param slot Destination, accepted by slot_accepts.
+ * @param source Stack giving the items; emptied when nothing is left.
+ * @param amount Largest number of items to move.
+ * @return void.
+ */
+static void move_items(ItemStack *slot, ItemStack *source, unsigned int amount)
+{
+    if (stack_is_empty(slot)) {
+        *slot = *source;   /* copies the durability of a tool */
+        slot->amount = 0;
+    }
+
+    unsigned int room = stack_max(slot->type) - slot->amount;
+    if (amount > room)
+        amount = room;
+    if (amount > source->amount)
+        amount = source->amount;
+
+    slot->amount += amount;
+    source->amount -= amount;
+    if (source->amount == 0)
+        *source = empty_stack();
+}
+
+/**
+ * @brief Places the whole held stack on a slot: merges equal types, otherwise swaps.
+ * @param inventory Inventory holding the cursor stack.
+ * @param slot Stack that was clicked.
+ * @return void.
+ */
+static void place_stack(Inventory *inventory, ItemStack *slot)
+{
+    ItemStack *cursor = &inventory->cursorStack;
+
+    /* Tools never merge, so two tools of one type are swapped. */
+    if (!stack_is_empty(slot) && slot->type == cursor->type && !item_type_is_tool(slot->type)) {
+        if (slot->amount < stack_max(slot->type))
+            move_items(slot, cursor, cursor->amount);
+        return;
+    }
+
+    swap_stack(cursor, slot);
+}
+
+/**
+ * @brief Collects stacks of the same type into one slot until it is full.
+ *        Partial stacks are used before full ones.
+ * @param inventory Inventory to update.
+ * @param targetId Slot id that receives the items.
+ * @return void.
+ */
+static void gather_stacks(Inventory *inventory, int targetId)
+{
+    ItemStack *target = slot_stack(inventory, targetId);
+
+    /* The first click of the double click picked the stack up: put it back. */
+    if (stack_is_empty(target))
+        swap_stack(target, &inventory->cursorStack);
+
+    if (stack_is_empty(target) || item_type_is_tool(target->type))
+        return;
+
+    int width = craft_width(inventory);
+
+    for (int pass = 0; pass < 2; pass++) {
+        for (int id = 0; id < INVENTORY_SLOT_COUNT; id++) {
+            int cell = id - INVENTORY_BAR_SIZE - INVENTORY_STORAGE_SIZE;
+
+            /* Cells outside the shown grid are left alone. */
+            if (cell >= 0 && (cell / CRAFT_GRID_WIDTH >= width || cell % CRAFT_GRID_WIDTH >= width))
+                continue;
+
+            ItemStack *source = slot_stack(inventory, id);
+            if (id == targetId || stack_is_empty(source) || source->type != target->type)
+                continue;
+
+            if (pass == 0 && source->amount >= stack_max(source->type))
+                continue;
+
+            if (target->amount < stack_max(target->type))
+                move_items(target, source, source->amount);
+        }
+    }
+}
+
+/**
+ * @brief Handles a left button press on a slot or on the crafting result.
+ * @param inventory Inventory to update.
+ * @param mouseX Mouse x coordinate.
+ * @param mouseY Mouse y coordinate.
+ * @param screenWidth Screen width in pixels.
+ * @param screenHeight Screen height in pixels.
+ * @param clicks SDL click count of the press.
+ * @return void.
+ */
+void inventory_handle_click(Inventory *inventory, int mouseX, int mouseY,
+                            int screenWidth, int screenHeight, int clicks)
+{
+    if (!inventory)
+        return;
+
+    int id = slot_at(inventory, mouseX, mouseY, screenWidth, screenHeight);
+
+    if (id < 0) {
+        inventory->lastClickSlot = -1;
+
+        int craftX, craftY, resultX, resultY;
+        craft_geometry(screenWidth, screenHeight, craft_width(inventory),
+                       &craftX, &craftY, &resultX, &resultY);
+
+        if (point_in_slot(mouseX, mouseY, resultX, resultY))
+            take_craft_result(inventory);
+        return;
+    }
+
+    if (clicks >= 2 && id == inventory->lastClickSlot) {
+        inventory->lastClickSlot = -1;
+        gather_stacks(inventory, id);
+        update_craft_result(inventory);
+        return;
+    }
+
+    inventory->lastClickSlot = id;
+
+    if (stack_is_empty(&inventory->cursorStack)) {
+        swap_stack(&inventory->cursorStack, slot_stack(inventory, id));
+        update_craft_result(inventory);
+        return;
+    }
+
+    /* Wait for the release to know whether this is a click or a drag. */
+    inventory->dragging = true;
+    inventory->dragSlots[0] = id;
+    inventory->dragCount = 1;
+}
+
+/**
+ * @brief Adds the slot under the mouse to the current drag.
  * @param inventory Inventory to update.
  * @param mouseX Mouse x coordinate.
  * @param mouseY Mouse y coordinate.
@@ -663,33 +833,69 @@ static ItemStack *slot_at(Inventory *inventory, int mouseX, int mouseY,
  * @param screenHeight Screen height in pixels.
  * @return void.
  */
-void inventory_handle_click(Inventory *inventory, int mouseX, int mouseY, int screenWidth, int screenHeight)
+void inventory_handle_drag(Inventory *inventory, int mouseX, int mouseY,
+                           int screenWidth, int screenHeight)
 {
-    if (!inventory)
+    if (!inventory || !inventory->dragging)
         return;
 
-    bool isCraftSlot;
-    ItemStack *slot = slot_at(inventory, mouseX, mouseY, screenWidth, screenHeight, &isCraftSlot);
+    int id = slot_at(inventory, mouseX, mouseY, screenWidth, screenHeight);
+    if (id < 0 || inventory->dragCount >= INVENTORY_SLOT_COUNT)
+        return;
 
-    if (slot) {
-        swap_stack(&inventory->cursorStack, slot);
+    for (int i = 0; i < inventory->dragCount; i++)
+        if (inventory->dragSlots[i] == id)
+            return;
 
-        if (isCraftSlot)
-            update_craft_result(inventory);
+    inventory->dragSlots[inventory->dragCount++] = id;
+}
+
+/**
+ * @brief Finishes a click or a drag when the left button is released.
+ * @param inventory Inventory to update.
+ * @return void.
+ */
+void inventory_handle_release(Inventory *inventory)
+{
+    if (!inventory || !inventory->dragging)
+        return;
+
+    inventory->dragging = false;
+
+    ItemStack *cursor = &inventory->cursorStack;
+    if (stack_is_empty(cursor))
+        return;
+
+    if (inventory->dragCount == 1) {
+        place_stack(inventory, slot_stack(inventory, inventory->dragSlots[0]));
+        update_craft_result(inventory);
         return;
     }
 
-    int craftX, craftY, resultX, resultY;
-    craft_geometry(screenWidth, screenHeight, craft_width(inventory),
-                   &craftX, &craftY, &resultX, &resultY);
+    unsigned int targets = 0;
+    for (int i = 0; i < inventory->dragCount; i++)
+        if (slot_accepts(slot_stack(inventory, inventory->dragSlots[i]), cursor))
+            targets++;
 
-    if (point_in_slot(mouseX, mouseY, resultX, resultY))
-        take_craft_result(inventory);
+    if (targets == 0)
+        return;
+
+    /* With fewer items than slots, the first slots get one item each. */
+    unsigned int share = cursor->amount / targets;
+    if (share == 0)
+        share = 1;
+
+    for (int i = 0; i < inventory->dragCount && !stack_is_empty(cursor); i++) {
+        ItemStack *slot = slot_stack(inventory, inventory->dragSlots[i]);
+        if (slot_accepts(slot, cursor))
+            move_items(slot, cursor, share);
+    }
+
+    update_craft_result(inventory);
 }
 
 /**
  * @brief Places one item from the cursor into the slot under the mouse.
- *        The slot must be empty or hold the same item with room left.
  * @param inventory Inventory to update.
  * @param mouseX Mouse x coordinate.
  * @param mouseY Mouse y coordinate.
@@ -700,30 +906,15 @@ void inventory_handle_click(Inventory *inventory, int mouseX, int mouseY, int sc
 void inventory_handle_right_click(Inventory *inventory, int mouseX, int mouseY,
                                   int screenWidth, int screenHeight)
 {
-    if (!inventory || stack_is_empty(&inventory->cursorStack))
+    if (!inventory || inventory->dragging || stack_is_empty(&inventory->cursorStack))
         return;
 
-    bool isCraftSlot;
-    ItemStack *slot = slot_at(inventory, mouseX, mouseY, screenWidth, screenHeight, &isCraftSlot);
-    if (!slot)
+    int id = slot_at(inventory, mouseX, mouseY, screenWidth, screenHeight);
+    if (id < 0 || !slot_accepts(slot_stack(inventory, id), &inventory->cursorStack))
         return;
 
-    ItemStack *cursor = &inventory->cursorStack;
-
-    if (stack_is_empty(slot)) {
-        *slot = *cursor;   /* copies the durability of a tool */
-        slot->amount = 1;
-    } else if (slot->type == cursor->type && slot->amount < stack_max(slot->type)) {
-        slot->amount++;
-    } else {
-        return;
-    }
-
-    if (--cursor->amount == 0)
-        *cursor = empty_stack();
-
-    if (isCraftSlot)
-        update_craft_result(inventory);
+    move_items(slot_stack(inventory, id), &inventory->cursorStack, 1);
+    update_craft_result(inventory);
 }
 
 /**

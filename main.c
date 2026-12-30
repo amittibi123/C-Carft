@@ -820,6 +820,10 @@ static void handle_events(GameState *gs)
                 break;
 
             case SDL_MOUSEMOTION:
+                if (gs->inventoryOpen)
+                    inventory_handle_drag(&gs->inventory, event.motion.x, event.motion.y,
+                                          gs->windowWidth, gs->windowHeight);
+
                 if (gs->mouseCaptured) {
                     gs->cam.yaw -= event.motion.xrel * MOUSE_SENSITIVITY;
                     gs->cam.pitch -= event.motion.yrel * MOUSE_SENSITIVITY;
@@ -827,6 +831,11 @@ static void handle_events(GameState *gs)
                     if (gs->cam.pitch > 89.0f) gs->cam.pitch = 89.0f;
                     if (gs->cam.pitch < -89.0f) gs->cam.pitch = -89.0f;
                 }
+                break;
+
+            case SDL_MOUSEBUTTONUP:
+                if (gs->inventoryOpen && event.button.button == SDL_BUTTON_LEFT)
+                    inventory_handle_release(&gs->inventory);
                 break;
 
             case SDL_MOUSEBUTTONDOWN:
@@ -889,7 +898,8 @@ static void handle_mouse_button(GameState *gs, const SDL_MouseButtonEvent *butto
                 button->x,
                 button->y,
                 gs->windowWidth,
-                gs->windowHeight
+                gs->windowHeight,
+                button->clicks
             );
         } else if (button->button == SDL_BUTTON_RIGHT) {
             inventory_handle_right_click(
