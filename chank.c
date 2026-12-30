@@ -210,8 +210,9 @@ static void generate_iron_vein(
  * @param amplitude Amplitude input used by this function.
  * @return Chank result.
  */
-Chank chank_gen(
+void chank_gen(
     List *world,
+    Chank *c,
     int startX,
     int startY,
     int startZ,
@@ -222,10 +223,12 @@ Chank chank_gen(
 {
     (void)world;
 
+    if (!c)
+        return;
+
     const float block_size = 1.0f;
 
-
-    Chank c = {
+    *c = (Chank){
         .startX = startX,
         .startY = startY,
         .startZ = startZ
@@ -285,7 +288,7 @@ Chank chank_gen(
                         y <= 40 &&
                         y < surface_y - 5) {
                         generate_iron_vein(
-                            &c,
+                            c,
                             x,
                             y,
                             z,
@@ -296,7 +299,7 @@ Chank chank_gen(
                     type = BLOCK_STONE;
                 }
 
-                c.blocks[x][z][y] = block_create_typed(
+                c->blocks[x][z][y] = block_create_typed(
                     wx,
                     y,
                     wz,
@@ -312,7 +315,7 @@ Chank chank_gen(
                     surface_y + 10 < CHANK_HIGHT) {
 
                     structure_generate(
-                        &c,
+                        c,
                         STRUCTURE_TREE,
                         x,
                         surface_y + 1,
@@ -325,5 +328,5 @@ Chank chank_gen(
     }
 
 
-    return c;
 }
+
