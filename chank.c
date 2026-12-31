@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <math.h>
+#include <string.h>
 
 #include "structures.h"
 
@@ -200,18 +201,20 @@ static void generate_iron_vein(
 
 
 /**
- * @brief Chank Gen.
- * @param world World input used by this function.
- * @param startX StartX input used by this function.
- * @param startY StartY input used by this function.
- * @param startZ StartZ input used by this function.
- * @param seed Seed input used by this function.
- * @param scale Scale input used by this function.
- * @param amplitude Amplitude input used by this function.
- * @return Chank result.
+ * @brief Generates seeded terrain into a caller-provided chunk, clearing its blocks first.
+ * @param world Unused.
+ * @param c Destination chunk; nothing happens if NULL.
+ * @param startX World-space X coordinate of the chunk origin.
+ * @param startY World-space Y coordinate added to the terrain height.
+ * @param startZ World-space Z coordinate of the chunk origin.
+ * @param seed Seed controlling deterministic generation.
+ * @param scale Scale used to sample the noise field.
+ * @param amplitude Maximum height contribution from the noise value.
+ * @return void.
  */
-Chank chank_gen(
+void chank_gen(
     List *world,
+    Chank *c,
     int startX,
     int startY,
     int startZ,
@@ -222,14 +225,16 @@ Chank chank_gen(
 {
     (void)world;
 
+    if (!c)
+        return;
+
     const float block_size = 1.0f;
 
-
-    Chank c = {
-        .startX = startX,
-        .startY = startY,
-        .startZ = startZ
-    };
+    /* Cleared in place: a compound literal could create a chunk-sized stack temporary. */
+    c->startX = startX;
+    c->startY = startY;
+    c->startZ = startZ;
+    memset(c->blocks, 0, sizeof(c->blocks));
 
 
     /* -------------------- Generate Terrain -------------------- */
@@ -285,7 +290,7 @@ Chank chank_gen(
                         y <= 40 &&
                         y < surface_y - 5) {
                         generate_iron_vein(
-                            &c,
+                            c,
                             x,
                             y,
                             z,
@@ -296,7 +301,7 @@ Chank chank_gen(
                     type = BLOCK_STONE;
                 }
 
-                c.blocks[x][z][y] = block_create_typed(
+                c->blocks[x][z][y] = block_create_typed(
                     wx,
                     y,
                     wz,
@@ -312,7 +317,7 @@ Chank chank_gen(
                     surface_y + 10 < CHANK_HIGHT) {
 
                     structure_generate(
-                        &c,
+                        c,
                         STRUCTURE_TREE,
                         x,
                         surface_y + 1,
@@ -323,7 +328,4 @@ Chank chank_gen(
             }
         }
     }
-
-
-    return c;
 }
