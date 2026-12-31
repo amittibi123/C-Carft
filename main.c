@@ -26,7 +26,7 @@
 #define SCREEN_W 1600
 #define SCREEN_H 900
 #define ITEM_PICKUP_DISTANCE 1.35f
-#define CHUNK_RADIUS 7
+#define CHUNK_RADIUS 4
 #define MOUSE_SENSITIVITY 0.15f
 
 /**

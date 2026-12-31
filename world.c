@@ -361,16 +361,16 @@ bool world_set_directory(World *world, const char *directory) {
 
 
 /**
- * @brief World Add Chunk.
- * @param world World input used by this function.
- * @param chunk Chunk input used by this function.
+ * @brief Appends a copy of a chunk to the world.
+ * @param world World receiving the chunk; nothing happens if NULL.
+ * @param chunk Chunk to copy; nothing happens if NULL.
  * @return void.
  */
-void world_add_chunk(World *world, Chank chunk) {
-    if (!world)
+void world_add_chunk(World *world, const Chank *chunk) {
+    if (!world || !chunk)
         return;
 
-    list_add(&world->chunks, &chunk);
+    list_add(&world->chunks, chunk);
 }
 
 
@@ -697,8 +697,9 @@ static void storage_update_chunks(
                 startY,
                 startZ
             )) {
-                *chunk = chank_gen(
+                chank_gen(
                     NULL,
+                    chunk,
                     startX,
                     startY,
                     startZ,
@@ -708,7 +709,7 @@ static void storage_update_chunks(
                 );
             }
 
-            world_add_chunk(world, *chunk);
+            world_add_chunk(world, chunk);
 
             free(chunk);
         }
@@ -934,6 +935,19 @@ void world_draw(const World *world) {
 
         if (!chunk)
             continue;
+
+        /* Skip chunks entirely outside the view; blocks are centered on integer coordinates. */
+        if (!frustum_box_visible(
+            &frustum,
+            chunk->startX - 0.5f,
+            chunk->startY - 0.5f,
+            chunk->startZ - 0.5f,
+            chunk->startX + CHANK_SIZE - 0.5f,
+            chunk->startY + CHANK_HIGHT - 0.5f,
+            chunk->startZ + CHANK_SIZE - 0.5f
+        )) {
+            continue;
+        }
 
         for (int x = 0; x < CHANK_SIZE; x++) {
             for (int z = 0; z < CHANK_SIZE; z++) {

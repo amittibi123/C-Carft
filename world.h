@@ -65,12 +65,12 @@ void world_storage_wait(World *world);
 
 /* Chunks */
 /**
- * @brief World Add Chunk.
- * @param world World input used by this function.
- * @param chunk Chunk input used by this function.
+ * @brief Appends a copy of a chunk to the world.
+ * @param world World receiving the chunk; nothing happens if NULL.
+ * @param chunk Chunk to copy; nothing happens if NULL.
  * @return void.
  */
-void world_add_chunk(World *world, Chank chunk);
+void world_add_chunk(World *world, const Chank *chunk);
 /**
  * @brief World Has Chunk At.
  * @param world World input used by this function.
